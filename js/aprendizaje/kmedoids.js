@@ -1,7 +1,9 @@
 // Algoritmo K-medoids (variante PAM simplificada)
 // Distancia configurable (euclidiana, manhattan, minkowski)
 
-function ejecutarKmedoids(matriz, k, maxIter, tipoDistancia, q) {
+// indicesIniciales (opcional): observaciones que se usan como medoides al inicio
+// (en clase: A y D). Si no se pasa, se eligen al azar.
+function ejecutarKmedoids(matriz, k, maxIter, tipoDistancia, q, indicesIniciales) {
   if (maxIter === undefined) maxIter = 100;
   if (tipoDistancia === undefined) tipoDistancia = "euclidiana";
   if (q === undefined) q = 2;
@@ -11,37 +13,50 @@ function ejecutarKmedoids(matriz, k, maxIter, tipoDistancia, q) {
   var n = matriz.length;
 
   var indicesMedoides = [];
-  var disponibles = [];
-  for (var i = 0; i < n; i++) disponibles.push(i);
+  if (indicesInicialesValidos(indicesIniciales, k, n)) {
+    indicesMedoides = indicesIniciales.slice();
+  } else {
+    var disponibles = [];
+    for (var i = 0; i < n; i++) disponibles.push(i);
 
-  for (var c = 0; c < k; c++) {
-    var pos = Math.floor(Math.random() * disponibles.length);
-    indicesMedoides.push(disponibles[pos]);
-    disponibles.splice(pos, 1);
+    for (var c = 0; c < k; c++) {
+      var pos = Math.floor(Math.random() * disponibles.length);
+      indicesMedoides.push(disponibles[pos]);
+      disponibles.splice(pos, 1);
+    }
   }
+  var medoidesIniciales = indicesMedoides.slice();
 
   var iteraciones = 0;
   var convergio = false;
   var asignaciones = [];
+  // cada iteracion se guarda para la resolucion paso a paso
+  var historial = [];
 
   for (var it = 0; it < maxIter; it++) {
     iteraciones = it + 1;
 
     var nuevasAsignaciones = [];
+    var tablaDistancias = [];
     for (var i2 = 0; i2 < n; i2++) {
       var mejor = 0;
       var mejorDist = calcularDistancia(matriz[i2], matriz[indicesMedoides[0]], tipoDistancia, q);
+      var filaDist = [mejorDist];
       for (var c2 = 1; c2 < k; c2++) {
         var dist = calcularDistancia(matriz[i2], matriz[indicesMedoides[c2]], tipoDistancia, q);
+        filaDist.push(dist);
         if (dist < mejorDist) {
           mejorDist = dist;
           mejor = c2;
         }
       }
       nuevasAsignaciones.push(mejor);
+      tablaDistancias.push(filaDist);
     }
 
     var nuevosMedoides = indicesMedoides.slice();
+    // por cada grupo guardamos los candidatos y la suma de distancias de cada uno
+    var candidatosPorGrupo = [];
 
     for (var c3 = 0; c3 < k; c3++) {
       var clusterActual = [];
@@ -49,7 +64,11 @@ function ejecutarKmedoids(matriz, k, maxIter, tipoDistancia, q) {
         if (nuevasAsignaciones[i3] === c3) clusterActual.push(i3);
       }
 
-      if (clusterActual.length === 0) continue;
+      var candidatos = [];
+      if (clusterActual.length === 0) {
+        candidatosPorGrupo.push(candidatos);
+        continue;
+      }
 
       var mejorIndice = indicesMedoides[c3];
       var mejorCosto = costoCluster(matriz, clusterActual, mejorIndice, tipoDistancia, q);
@@ -57,12 +76,14 @@ function ejecutarKmedoids(matriz, k, maxIter, tipoDistancia, q) {
       for (var m = 0; m < clusterActual.length; m++) {
         var candidato = clusterActual[m];
         var costo = costoCluster(matriz, clusterActual, candidato, tipoDistancia, q);
-        if (costo < mejorCosto) {
+        candidatos.push({ indice: candidato, costo: costo, miembros: clusterActual });
+        if (costo < mejorCosto - 1e-12) {
           mejorCosto = costo;
           mejorIndice = candidato;
         }
       }
 
+      candidatosPorGrupo.push(candidatos);
       nuevosMedoides[c3] = mejorIndice;
     }
 
@@ -73,6 +94,14 @@ function ejecutarKmedoids(matriz, k, maxIter, tipoDistancia, q) {
         break;
       }
     }
+
+    historial.push({
+      medoides: indicesMedoides.slice(),
+      distancias: tablaDistancias,
+      asignaciones: nuevasAsignaciones,
+      candidatos: candidatosPorGrupo,
+      nuevosMedoides: nuevosMedoides.slice()
+    });
 
     indicesMedoides = nuevosMedoides;
     asignaciones = nuevasAsignaciones;
@@ -123,7 +152,9 @@ function ejecutarKmedoids(matriz, k, maxIter, tipoDistancia, q) {
     tamanos: tamanos,
     k: k,
     n: n,
-    tipoDistancia: tipoDistancia
+    tipoDistancia: tipoDistancia,
+    medoidesIniciales: medoidesIniciales,
+    historial: historial
   };
 }
 

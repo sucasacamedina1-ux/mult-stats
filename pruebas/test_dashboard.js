@@ -241,8 +241,12 @@ const scripts = [
   'js/aprendizaje/distancias.js',
   'js/aprendizaje/kmeans.js',
   'js/aprendizaje/kmedoids.js',
+  'js/aprendizaje/jerarquico.js',
+  'js/aprendizaje/pam.js',
+  'js/aprendizaje/evaluacion.js',
   'js/graficos/graficos.js',
   'js/resultados/resultados.js',
+  'js/aprendizaje/pasos_cluster.js',
   'js/aprendizaje/pasos.js',
   'js/principal.js',
   'js/base/navegacion.js'
@@ -255,13 +259,17 @@ for (const s of scripts) {
 
 console.log('✓ Todos los 18 scripts cargados en el contexto');
 
-// 1. Verificar renderizado de tabla con badges de cluster
+// 1. Verificar que los clusters salen en la tabla de resultados y NO en la tabla de datos
 vm.runInContext('dibujarTabla()', context);
 const tablaHTML = docElements['contenedor-tabla'].innerHTML;
-if (!tablaHTML.includes('dash-cluster-pill--1') || !tablaHTML.includes('dash-cluster-pill--2')) {
-  throw new Error('Fallo: La tabla no contiene los badges de cluster esperados');
+if (tablaHTML.includes('dash-cluster-pill')) {
+  throw new Error('Fallo: la tabla de datos no debe tener la columna de clúster');
 }
-console.log('✓ Tabla inicial renderizada correctamente con badges Clúster 1 y 2');
+const tablaResHTML = docElements['contenedor-tabla-resultados'].innerHTML;
+if (!tablaResHTML.includes('dash-cluster-pill--1') || !tablaResHTML.includes('dash-cluster-pill--2')) {
+  throw new Error('Fallo: La tabla de resultados no contiene los badges de cluster esperados');
+}
+console.log('✓ Datos y resultados en tablas separadas (badges Clúster 1 y 2 en resultados)');
 
 // 2. Verificar resolución paso a paso (las 6 tarjetas matemáticas)
 vm.runInContext('actualizarResolucionPasoAPaso()', context);

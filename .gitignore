@@ -1,0 +1,3 @@
+# Documentos de Word (informes, requerimientos, teoria): no se suben
+*.docx
+~$*.docx

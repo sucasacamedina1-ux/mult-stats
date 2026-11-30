@@ -1,13 +1,9 @@
-/* ==========================================================================
-   P5 · Pilar — Gráficos SVG (prefijo .graf-)
+/* P5 · Pilar — Gráficos SVG (prefijo .graf-)
    Usa las variables de css/variables.css con valores de respaldo.
    Los colores de las series (barras, puntos, clusters) los pone graficos.js
-   leyendo --graf-azul, --graf-purpura, --graf-esmeralda y --graf-coral.
-   ========================================================================== */
+   leyendo --graf-azul, --graf-purpura, --graf-esmeralda y --graf-coral. */
 
-/* ==========================================================================
-   SECCIÓN GRÁFICOS: selector de tipo, formulario y estado vacío
-   ========================================================================== */
+/* SECCIÓN GRÁFICOS: selector de tipo, formulario y estado vacío */
 
 .graf-intro {
   max-width: 70ch;

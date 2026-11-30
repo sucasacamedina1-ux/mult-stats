@@ -17,33 +17,33 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   }
 
-  var btnAddFila = document.getElementById("btn-agregar-fila");
-  if (btnAddFila) btnAddFila.addEventListener("click", agregarFila);
-  var btnAddCol = document.getElementById("btn-agregar-columna");
-  if (btnAddCol) btnAddCol.addEventListener("click", agregarColumna);
-  var btnAddVarios = document.getElementById("btn-agregar-varios");
-  if (btnAddVarios) btnAddVarios.addEventListener("click", function() {
-    if (typeof abrirModalAgregarDimensiones === "function") abrirModalAgregarDimensiones();
-  });
-  var btnExp = document.getElementById("btn-exportar");
-  if (btnExp) btnExp.addEventListener("click", exportarCSV);
+  // ahora se agregan las filas/columnas que el usuario escribe en la cajita
+  document.getElementById("btn-agregar-fila").addEventListener("click", agregarVariasFilas);
+  document.getElementById("btn-agregar-columna").addEventListener("click", agregarVariasColumnas);
+  document.getElementById("btn-exportar").addEventListener("click", exportarCSV);
+
+  var btnExcel = document.getElementById("btn-exportar-excel");
+  if (btnExcel) btnExcel.addEventListener("click", exportarExcel);
+
+  var btnDeshacer = document.getElementById("btn-deshacer");
+  if (btnDeshacer) btnDeshacer.addEventListener("click", deshacerCambio);
+
+  var inputColor = document.getElementById("input-color-encabezado");
+  if (inputColor) {
+    inputColor.addEventListener("input", function () { cambiarColorEncabezado(this.value); });
+  }
+  cargarColorEncabezado();
 
   var btnImportar = document.getElementById("btn-importar");
   var inputArchivo = document.getElementById("input-archivo");
-  if (btnImportar && inputArchivo) {
-    btnImportar.addEventListener("click", function () { inputArchivo.click(); });
-    inputArchivo.addEventListener("change", function () {
-      if (this.files && this.files.length > 0) {
-        if (typeof importarArchivo === "function") {
-          importarArchivo(this.files[0]);
-        } else {
-          importarCSV(this.files[0]);
-        }
-        this.value = "";
-        actualizarSelectoresVariables();
-      }
-    });
-  }
+  btnImportar.addEventListener("click", function () { inputArchivo.click(); });
+  inputArchivo.addEventListener("change", function () {
+    if (this.files && this.files.length > 0) {
+      importarArchivo(this.files[0]);
+      this.value = "";
+      actualizarSelectoresVariables();
+    }
+  });
 
   var contenedor = document.getElementById("contenedor-tabla");
   contenedor.addEventListener("paste", function (evento) {
@@ -54,6 +54,9 @@ document.addEventListener("DOMContentLoaded", function () {
       actualizarSelectoresVariables();
     }
   });
+
+  // Enter y flechas para pasar de una celda a otra
+  contenedor.addEventListener("keydown", moverseEnTabla);
 
   document.getElementById("btn-resumen-univariado").addEventListener("click", ejecutarResumenUnivariado);
   document.getElementById("btn-frecuencias").addEventListener("click", ejecutarFrecuencias);
@@ -150,9 +153,13 @@ function actualizarSelectoresVariables() {
     var sel = document.getElementById(id);
     if (!sel) continue;
 
+    // se guarda por NOMBRE (no por posicion) lo que estaba elegido y lo que ya habia en la lista,
+    // asi si se borra una columna no se corre la seleccion
     var seleccionPrevia = [];
+    var nombresPrevios = [];
     for (var s = 0; s < sel.options.length; s++) {
-      if (sel.options[s].selected) seleccionPrevia.push(sel.options[s].value);
+      nombresPrevios.push(sel.options[s].textContent);
+      if (sel.options[s].selected) seleccionPrevia.push(sel.options[s].textContent);
     }
 
     sel.innerHTML = "";
@@ -165,7 +172,10 @@ function actualizarSelectoresVariables() {
       var opt = document.createElement("option");
       opt.value = c;
       opt.textContent = col.nombre;
-      if (seleccionPrevia.indexOf(String(c)) !== -1) opt.selected = true;
+      if (seleccionPrevia.indexOf(col.nombre) !== -1) opt.selected = true;
+      // en las listas de varias variables, una columna nueva entra marcada
+      // (si no, al agregar una columna no se incluia en la matriz ni en la regresion multiple)
+      if (sel.multiple && nombresPrevios.length > 0 && nombresPrevios.indexOf(col.nombre) === -1) opt.selected = true;
       sel.appendChild(opt);
     }
 
@@ -181,12 +191,13 @@ function actualizarSelectoresVariables() {
 
     // Preselección inteligente por defecto cuando no había selección previa
     if (seleccionPrevia.length === 0 && sel.options.length > 0) {
+      // todas las variables numericas entran al inicio (antes eran solo las 3 o 4 primeras)
       if (id === "select-vars-cluster") {
-        for (var k = 0; k < Math.min(3, sel.options.length); k++) {
+        for (var k = 0; k < sel.options.length; k++) {
           sel.options[k].selected = true;
         }
       } else if (id === "select-matriz") {
-        for (var m = 0; m < Math.min(4, sel.options.length); m++) {
+        for (var m = 0; m < sel.options.length; m++) {
           sel.options[m].selected = true;
         }
       } else if (id === "select-x-regmul") {
@@ -238,9 +249,14 @@ function ejecutarFrecuencias() {
 function ejecutarIntervalos() {
   var idx = Number(document.getElementById("select-variable-intervalos").value);
   if (isNaN(idx) || !datos.columnas[idx]) { avisarEstadistica("Selecciona una variable numérica."); return; }
+  // si el usuario escribio limites, se usan esos; si no, el numero de intervalos
+  var limites = leerLimitesTexto(document.getElementById("input-limites-intervalos").value);
+  if (typeof limites === "string") { avisarEstadistica(limites); return; }
   var numInt = Number(document.getElementById("input-num-intervalos").value);
-  if (isNaN(numInt) || numInt < 1) { avisarEstadistica("Número de intervalos inválido."); return; }
-  var tabla = tablaFrecuenciasIntervalos(datos.columnas[idx].valores, numInt);
+  if (!limites && (isNaN(numInt) || numInt < 1 || Math.floor(numInt) !== numInt)) {
+    avisarEstadistica("El número de intervalos debe ser un entero mayor o igual a 1."); return;
+  }
+  var tabla = tablaFrecuenciasIntervalos(datos.columnas[idx].valores, limites ? limites : numInt);
   if (!tabla) { avisarEstadistica("Sin valores numéricos válidos."); return; }
   mostrarTablaIntervalos(datos.columnas[idx].nombre, tabla);
   mostrarSeccion("resultados");
@@ -315,7 +331,9 @@ function ejecutarRegMultiple() {
   var iy = Number(document.getElementById("select-y-regmul").value);
   if (isNaN(iy)) { avisarEstadistica("Selecciona la variable Y."); return; }
   var colsX = obtenerColumnasSeleccionadas("select-x-regmul");
-  if (colsX.length < 1) { avisarEstadistica("Selecciona al menos una variable X."); return; }
+  // la Y no puede estar tambien entre las X (pasaria si se marca sola una columna nueva)
+  colsX = colsX.filter(function (col) { return col !== datos.columnas[iy]; });
+  if (colsX.length < 1) { avisarEstadistica("Selecciona al menos una variable X distinta de Y."); return; }
 
   var datosReg = datosRegresionMultiple(datos.columnas[iy], colsX);
   if (datosReg.n < colsX.length + 1) {
@@ -391,9 +409,7 @@ function ejecutarPruebaPendiente() {
   mostrarSeccion("resultados");
 }
 
-// =============================================================================
 // Aprendizaje no supervisado: clustering, estado de carga y configuración
-// =============================================================================
 
 function avisarAprendizaje(mensaje, tipo) {
   if (typeof window.mostrarToast === "function") window.mostrarToast(mensaje, tipo || "error");
@@ -563,14 +579,18 @@ document.addEventListener("DOMContentLoaded", inicializarPanelAprendizaje);
 function ejecutarGraficoHistograma() {
   var idx = Number(document.getElementById("select-graf-hist").value);
   if (isNaN(idx) || !datos.columnas[idx]) { avisarGraficos("Selecciona una variable numérica."); return; }
+  var limites = leerLimitesTexto(document.getElementById("input-graf-hist-limites").value);
+  if (typeof limites === "string") { avisarGraficos(limites); return; }
   var numInt = Number(document.getElementById("input-graf-hist-int").value);
-  if (isNaN(numInt) || numInt < 1) { avisarGraficos("Número de intervalos inválido."); return; }
+  if (!limites && (isNaN(numInt) || numInt < 1 || Math.floor(numInt) !== numInt)) {
+    avisarGraficos("El número de intervalos debe ser un entero mayor o igual a 1."); return;
+  }
   var valores = valoresNumericosValidos(datos.columnas[idx].valores);
   if (valores.length === 0) { avisarGraficos("Sin valores numéricos válidos."); return; }
 
   limpiarResultados();
   mostrarTituloResultado("Histograma: " + datos.columnas[idx].nombre);
-  var svg = dibujarHistograma(valores, datos.columnas[idx].nombre, numInt);
+  var svg = dibujarHistograma(valores, datos.columnas[idx].nombre, limites ? limites : numInt);
   if (svg) mostrarGrafico(svg);
   mostrarSeccion("resultados");
 }

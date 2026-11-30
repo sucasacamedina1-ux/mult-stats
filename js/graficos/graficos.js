@@ -36,9 +36,7 @@ var GRAF_ESTILOS_EXPORTAR = [
   "font-family", "font-size", "font-weight"
 ];
 
-// =============================================================================
 // HELPERS BÁSICOS
-// =============================================================================
 
 // Crea un elemento SVG con sus atributos y, si se indica, lo añade al padre
 function svgElemento(tipo, atributos, padre) {
@@ -205,9 +203,7 @@ function nombreObservacion(nombres, i) {
   return nombres && nombres[i] ? nombres[i] : "Obs. " + (i + 1);
 }
 
-// =============================================================================
 // COLORES
-// =============================================================================
 
 // Valor de una variable CSS de :root, o el respaldo si aún no existe
 function colorVariable(nombre, respaldo) {
@@ -254,9 +250,7 @@ function colorSerie(i) {
   return variarColor(color, vuelta % 2 === 1 ? -0.35 * Math.ceil(vuelta / 2) : 0.35 * (vuelta / 2));
 }
 
-// =============================================================================
 // ESCALAS Y TICKS
-// =============================================================================
 
 // Escala lineal: convierte un valor del dominio [d0, d1] al rango de píxeles [r0, r1]
 function escalaLineal(dominio, rango) {
@@ -345,9 +339,7 @@ function extremos(valores) {
   return { min: min, max: max };
 }
 
-// =============================================================================
 // ÁREA, EJES Y REJILLA
-// =============================================================================
 
 // Márgenes comunes; el izquierdo crece con el ancho de las etiquetas del eje Y
 function margenGrafico(ticksY, pasoY, extra) {
@@ -479,9 +471,7 @@ function separarEtiquetas(ys, separacion, arriba, abajo) {
   return r;
 }
 
-// =============================================================================
 // MARCAS (barras, puntos, etiquetas)
-// =============================================================================
 
 // Barra con las esquinas superiores redondeadas; crece desde la base al animarse
 function dibujarBarra(padre, x, y, ancho, alto, color, indice) {
@@ -590,9 +580,7 @@ function dibujarCruz(padre, cx, cy, color) {
   return g;
 }
 
-// =============================================================================
 // INTERACCIÓN: tooltip, resaltado, teclado y leyenda
-// =============================================================================
 
 // Marca un elemento para tooltip/resaltado; "serie" lo asocia a la leyenda
 function marcarInteractivo(el, texto, serie) {
@@ -738,9 +726,7 @@ function crearLeyenda(svg, series) {
   return leyenda;
 }
 
-// =============================================================================
 // ENCABEZADO Y DESCARGA (SVG / PNG)
-// =============================================================================
 
 // Aviso al usuario con el toast del equipo (P6) o, si aún no existe, por consola
 function avisarGrafico(mensaje, tipo) {
@@ -959,11 +945,9 @@ function descargarGrafico(svg, tipo, formato) {
   }
 }
 
-// =============================================================================
 // GRÁFICOS
-// =============================================================================
 
-// === HISTOGRAMA ===
+// HISTOGRAMA
 function dibujarHistograma(valores, nombreVariable, numIntervalos) {
   var tabla = tablaFrecuenciasIntervalos(valores, numIntervalos);
   if (!tabla || tabla.intervalos.length === 0) return null;
@@ -1038,7 +1022,7 @@ function dibujarHistograma(valores, nombreVariable, numIntervalos) {
   });
 }
 
-// === GRÁFICO DE BARRAS ===
+// GRÁFICO DE BARRAS
 function dibujarBarras(valores, nombreVariable) {
   var tabla = tablaFrecuencias(valores);
   if (!tabla || tabla.filas.length === 0) return null;
@@ -1102,7 +1086,7 @@ function dibujarBarras(valores, nombreVariable) {
   });
 }
 
-// === DIAGRAMA DE CAJA Y BIGOTES ===
+// DIAGRAMA DE CAJA Y BIGOTES
 function dibujarCaja(valores, nombreVariable) {
   var validos = valoresNumericosValidos(valores);
   if (validos.length < 2) return null;
@@ -1197,7 +1181,7 @@ function dibujarCaja(valores, nombreVariable) {
   });
 }
 
-// === DISPERSIÓN (con o sin recta de regresión) ===
+// DISPERSIÓN (con o sin recta de regresión)
 function dibujarDispersion(x, y, nombreX, nombreY, reg) {
   if (x.length !== y.length || x.length === 0) return null;
 
@@ -1245,7 +1229,7 @@ function dibujarDispersion(x, y, nombreX, nombreY, reg) {
   return crearTarjetaGrafico(svg, "dispersion", titulo, { resumen: resumen, series: series });
 }
 
-// === GRÁFICO DE CLUSTERS ===
+// GRÁFICO DE CLUSTERS
 function dibujarClusters(matriz, asignaciones, nombresVariables, centroides, esMedoide) {
   if (matriz.length === 0 || matriz[0].length < 2) return null;
 
@@ -1348,9 +1332,7 @@ function prepararPlanoXY(rx, ry, titulo, nombreX, nombreY) {
   return { svg: svg, area: area, x: escX, y: escY };
 }
 
-// =============================================================================
 // SELECTOR DE TIPO DE GRÁFICO (sección Gráficos)
-// =============================================================================
 
 // Activa una pestaña: muestra su panel, actualiza la vista previa y, si se pide, la enfoca
 function seleccionarTipoGrafico(pestanas, elegida, enfocar) {

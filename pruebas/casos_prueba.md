@@ -46,7 +46,7 @@ Datos de ejemplo (6 filas):
 - Teclado: Tab enfoca el gráfico; flechas recorren los datos; Escape limpia
 - Con 150 filas y en 768 px: sin textos cortados ni scroll horizontal
 
-### Caso conocido (pendiente, js/estadistica/frecuencias.js)
-Valores [0.1, 0.5, 0.9] con 3 intervalos: el último límite queda en 0.8999999999999999,
-así que 0.9 no entra en ningún intervalo (suma 2 de 3). Corrección sugerida:
-usar limiteSuperior = max en el último intervalo.
+### Caso conocido (resuelto, js/estadistica/frecuencias.js)
+Valores [0.1, 0.5, 0.9] con 3 intervalos: antes el último límite quedaba en 0.8999999999999999
+y 0.9 no entraba en ningún intervalo (suma 2 de 3). Ahora el último intervalo usa
+limiteSuperior = max y es cerrado: frecuencias 1, 1, 1 (suma 3).

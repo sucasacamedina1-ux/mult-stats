@@ -1,7 +1,5 @@
-/* ==========================================================================
-   P4 · Karina — Panel de clustering (prefijo .apr-)
-   Usa las variables de css/variables.css con valores de respaldo.
-   ========================================================================== */
+/* P4 · Karina — Panel de clustering (prefijo .apr-)
+   Usa las variables de css/variables.css con valores de respaldo. */
 
 #seccion-aprendizaje .apr-intro {
   max-width: 75ch;

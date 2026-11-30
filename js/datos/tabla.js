@@ -1,11 +1,11 @@
 // Estructura de datos común y renderizado de la tabla editable
-// Fuente de verdad para todos los módulos de MultiStats
+// Esta estructura es la fuente de verdad para todos los módulos.
 
 var datos = {
   columnas: [
-    { nombre: "Estudiante", tipo: "categorica", tipoVariable: "Categórica Nominal", valores: ["A", "B", "C", "D", "E", "F"] },
-    { nombre: "Horas de estudio", tipo: "numerica", tipoVariable: "Numérica Continua", valores: [1, 3, 5, 7, 9, 11] },
-    { nombre: "Nota promedio", tipo: "numerica", tipoVariable: "Numérica Continua", valores: [9, 11, 13, 16, 18, 20] }
+    { nombre: "Estudiante", tipo: "categorica", valores: ["A", "B", "C", "D", "E", "F"] },
+    { nombre: "Horas de estudio", tipo: "numerica", valores: [1, 3, 5, 7, 9, 11] },
+    { nombre: "Nota promedio", tipo: "numerica", valores: [9, 11, 13, 16, 18, 20] }
   ],
   filas: 6,
   asignaciones: [0, 0, 0, 1, 1, 1],
@@ -13,7 +13,7 @@ var datos = {
   resultados: null
 };
 
-// Convierte índice a letra estilo Excel: 0 → A, 25 → Z, 26 → AA
+// Letra de columna estilo Excel: 0 → A, 25 → Z, 26 → AA
 function letraColumna(indice) {
   var letra = "";
   indice++;
@@ -25,9 +25,8 @@ function letraColumna(indice) {
   return letra;
 }
 
-// Escapa texto para HTML seguro
+// Escapa texto para insertarlo en HTML
 function escaparHTML(texto) {
-  if (texto === null || texto === undefined) return "";
   return String(texto)
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
@@ -36,77 +35,45 @@ function escaparHTML(texto) {
     .replace(/'/g, "&#39;");
 }
 
-// Icono eliminar
+// Icono "×" para los botones de eliminar
 var TABLA_ICONO_ELIMINAR = "<svg viewBox='0 0 24 24' aria-hidden='true' focusable='false'><path d='M7 7l10 10M17 7L7 17'/></svg>";
 
-// Renderizado de la tabla de datos
+// Dibuja la tabla con el formato y estilo UNA/MultiStats
 function dibujarTabla() {
   var contenedor = document.getElementById("contenedor-tabla");
   if (!contenedor) return;
 
+  // Estado vacío
   if (datos.columnas.length === 0 || datos.filas === 0) {
     contenedor.innerHTML =
       "<div class='tabla-vacio'>" +
       "<p class='tabla-vacio-titulo'>Aún no hay datos en la hoja</p>" +
-      "<p class='tabla-vacio-texto'>Importa un archivo CSV o Excel, o agrega filas y columnas personalizadas.</p>" +
-      "<div style='display:flex; gap:8px; justify-content:center;'>" +
-      "<button type='button' class='dash-btn-outline' onclick=\"document.getElementById('input-archivo').click()\">📥 Importar archivo</button>" +
-      "<button type='button' class='dash-btn-outline' onclick=\"abrirModalAgregarDimensiones()\">➕ Definir filas y columnas</button>" +
-      "</div>" +
+      "<p class='tabla-vacio-texto'>Importa un archivo CSV o pega datos copiados desde Excel (Ctrl+V).</p>" +
+      "<button type='button' class='dash-btn-outline' onclick=\"document.getElementById('input-archivo').click()\">Importar CSV</button>" +
       "</div>";
     return;
   }
 
-  var hayClusters = datos.asignaciones && datos.asignaciones.length === datos.filas;
-
   var html = "<div class='dash-tabla-contenedor'><table class='dash-tabla-data'>";
 
-  // Fila 1: Letras estilo Excel
-  html += "<thead><tr class='tabla-letras'><th></th>";
-  for (var l = 0; l < datos.columnas.length; l++) {
-    html += "<th>" + letraColumna(l) + "</th>";
-  }
-  if (hayClusters) html += "<th></th>";
-  html += "<th></th></tr>";
-
-  // Fila 2: Nombres de columnas y tipo de variable editable
-  html += "<tr class='tabla-nombres'>";
+  // Encabezados de columnas (Estilo UNA: verde azulado #005953)
+  html += "<thead><tr>";
   html += "<th style='width: 38px; text-align: center;'>#</th>";
   for (var c = 0; c < datos.columnas.length; c++) {
-    var col = datos.columnas[c];
-    var nombre = escaparHTML(col.nombre);
-    var tipoVar = col.tipoVariable || (col.tipo === "numerica" ? "Numérica Continua" : "Categórica Nominal");
-    var badgeTexto = (tipoVar.indexOf("Continua") !== -1) ? "Continua" :
-                     (tipoVar.indexOf("Discreta") !== -1 ? "Discreta" :
-                     (tipoVar.indexOf("Ordinal") !== -1 ? "Ordinal" : "Nominal"));
-
-    html += "<th><div style='display: flex; flex-direction: column; gap: 3px;'>";
-    html += "<div style='display: flex; align-items: center; justify-content: space-between; gap: 4px;'>";
+    var nombre = escaparHTML(datos.columnas[c].nombre);
+    html += "<th><div style='display: flex; align-items: center; justify-content: space-between; gap: 4px;'>";
     html += "<input type='text' value='" + nombre + "' title='Editar nombre de columna' ";
     html += "style='color: #ffffff; font-weight: 600; background: transparent; border: none; font-size: 12px; width: 100%; cursor: text;' ";
     html += "onchange='cambiarNombreColumna(" + c + ", this.value)'>";
     html += "<button type='button' onclick='eliminarColumna(" + c + ")' title='Eliminar columna' ";
-    html += "style='background: transparent; border: none; color: #a7f3d0; cursor: pointer; padding: 0 2px; font-size: 13px;'>×</button>";
-    html += "</div>";
-
-    // Selector / Badge de Tipo de Variable
-    html += "<div style='display:flex; align-items:center; justify-content:space-between;'>";
-    html += "<button type='button' onclick='abrirModalTipoVariable(" + c + ")' class='dash-col-tipo-badge' title='Definir qué tipo de variable desea (Continua, Discreta, Nominal, Ordinal)'>";
-    html += badgeTexto + " ▾";
-    html += "</button>";
-    html += "</div>";
-
+    html += "style='background: transparent; border: none; color: #a7f3d0; cursor: pointer; padding: 0 2px; font-size: 12px;'>×</button>";
     html += "</div></th>";
-  }
-
-  if (hayClusters) {
-    html += "<th style='width: 80px; text-align: center;'>Clúster</th>";
   }
 
   html += "<th style='width: 32px; text-align: center;'></th>";
   html += "</tr></thead>";
 
-  // Filas del cuerpo de datos
+  // Filas del cuerpo de la tabla
   html += "<tbody>";
   for (var f = 0; f < datos.filas; f++) {
     html += "<tr>";
@@ -120,14 +87,9 @@ function dibujarTabla() {
       html += "<input type='text' value='" + escaparHTML(valor) + "' ";
       html += "style='text-align: " + (esNumero ? "right" : "left") + ";' ";
       html += "aria-label='Fila " + (f + 1) + ", " + escaparHTML(datos.columnas[c2].nombre) + "' ";
+      // data-f y data-c sirven para moverse con Enter y flechas
+      html += "data-f='" + f + "' data-c='" + c2 + "' ";
       html += "onchange='cambiarCelda(" + f + "," + c2 + ", this.value)'>";
-      html += "</td>";
-    }
-
-    if (hayClusters) {
-      var numCluster = (datos.asignaciones[f] !== undefined && datos.asignaciones[f] !== null) ? (datos.asignaciones[f] + 1) : 1;
-      html += "<td style='text-align: center;'>";
-      html += "<span class='dash-cluster-pill dash-cluster-pill--" + numCluster + "'>" + numCluster + "</span>";
       html += "</td>";
     }
 
@@ -135,6 +97,131 @@ function dibujarTabla() {
     html += "<button type='button' onclick='eliminarFila(" + f + ")' title='Eliminar fila' ";
     html += "style='background: transparent; border: none; color: #6f928d; cursor: pointer; font-size: 13px;'>×</button>";
     html += "</td>";
+
+    html += "</tr>";
+  }
+  html += "</tbody></table></div>";
+
+  contenedor.innerHTML = html;
+
+  // los resultados del cluster van en otra tabla aparte (no se mezclan con los datos)
+  dibujarTablaResultados();
+}
+
+// ---- Moverse en la tabla como en Excel ----
+// Enter o flecha abajo: celda de abajo (si es la ultima fila, se crea una nueva)
+// Shift+Enter o flecha arriba: celda de arriba
+// Flecha izquierda/derecha: celda del costado cuando el cursor esta al borde del texto
+function enfocarCelda(fila, columna) {
+  var celda = document.querySelector("#contenedor-tabla input[data-f='" + fila + "'][data-c='" + columna + "']");
+  if (!celda) return false;
+  celda.focus();
+  celda.select();
+  return true;
+}
+
+function moverseEnTabla(evento) {
+  var input = evento.target;
+  if (!input || input.getAttribute("data-f") === null) return;
+  var f = Number(input.getAttribute("data-f"));
+  var c = Number(input.getAttribute("data-c"));
+  var tecla = evento.key;
+  var destinoF = f;
+  var destinoC = c;
+
+  if (tecla === "Enter") {
+    destinoF = evento.shiftKey ? f - 1 : f + 1;
+  } else if (tecla === "ArrowDown") {
+    destinoF = f + 1;
+  } else if (tecla === "ArrowUp") {
+    destinoF = f - 1;
+  } else if (tecla === "ArrowLeft") {
+    // solo si el cursor esta al inicio, si no la flecha mueve el cursor dentro del texto
+    if (input.selectionStart !== 0 || input.selectionEnd !== 0) return;
+    destinoC = c - 1;
+  } else if (tecla === "ArrowRight") {
+    if (input.selectionStart !== input.value.length) return;
+    destinoC = c + 1;
+  } else {
+    return;
+  }
+
+  evento.preventDefault();
+  if (destinoF < 0 || destinoC < 0 || destinoC >= datos.columnas.length) return;
+
+  // Enter en la ultima fila: se guarda lo escrito y se agrega una fila nueva
+  if (destinoF >= datos.filas) {
+    if (tecla !== "Enter") return;
+    input.blur(); // dispara el onchange de la celda
+    agregarFila();
+    enfocarCelda(destinoF, destinoC);
+    return;
+  }
+  enfocarCelda(destinoF, destinoC);
+}
+
+// Fila de la tabla que corresponde a la asignacion numero i
+function filaDeAsignacion(i) {
+  if (datos.filasCluster && datos.filasCluster.length === datos.asignaciones.length) {
+    return datos.filasCluster[i];
+  }
+  return i;
+}
+
+// Tabla aparte con los resultados del agrupamiento (no se edita, la llena el sistema)
+function dibujarTablaResultados() {
+  var tarjeta = document.getElementById("dash-card-resultados-tabla");
+  var contenedor = document.getElementById("contenedor-tabla-resultados");
+  if (!contenedor) return;
+
+  var hayClusters = datos.asignaciones && datos.asignaciones.length > 0 && datos.filas > 0;
+  if (!hayClusters) {
+    contenedor.innerHTML = "";
+    if (tarjeta) tarjeta.style.display = "none";
+    return;
+  }
+  if (tarjeta) tarjeta.style.display = "block";
+
+  // buscamos una columna de texto para poner el nombre de cada observacion
+  var colNombres = null;
+  for (var c = 0; c < datos.columnas.length; c++) {
+    if (datos.columnas[c].tipo === "categorica") {
+      colNombres = datos.columnas[c];
+      break;
+    }
+  }
+
+  // contamos cuantos hay en cada cluster
+  var conteo = {};
+  for (var i = 0; i < datos.asignaciones.length; i++) {
+    var g = datos.asignaciones[i] + 1;
+    if (conteo[g] === undefined) conteo[g] = 0;
+    conteo[g]++;
+  }
+
+  var resumen = "";
+  for (var clave in conteo) {
+    resumen += "<span class='dash-cluster-pill dash-cluster-pill--" + clave + "'>Clúster " + clave + ": " + conteo[clave] + "</span> ";
+  }
+
+  var html = "<p class='tabla-resultados-resumen'>" + resumen + "</p>";
+  html += "<div class='dash-tabla-contenedor'><table class='dash-tabla-data'>";
+  html += "<thead><tr><th style='width: 38px; text-align: center;'>#</th><th>Observación</th><th style='width: 90px; text-align: center;'>Clúster</th></tr></thead>";
+  html += "<tbody>";
+  var total = Math.min(datos.asignaciones.length, datos.filas);
+  for (var a = 0; a < total; a++) {
+    // filasCluster dice a que fila de la tabla corresponde cada asignacion
+    // (las filas incompletas no entran al cluster)
+    var f = filaDeAsignacion(a);
+    var nombre = "Fila " + (f + 1);
+    if (colNombres && colNombres.valores[f] !== null && colNombres.valores[f] !== undefined && colNombres.valores[f] !== "") {
+      nombre = colNombres.valores[f];
+    }
+    var numCluster = (datos.asignaciones[a] !== undefined && datos.asignaciones[a] !== null) ? (datos.asignaciones[a] + 1) : 1;
+    html += "<tr>";
+    html += "<td style='text-align: center; font-weight: 600; color: #6f928d;'>" + (f + 1) + "</td>";
+    html += "<td>" + escaparHTML(nombre) + "</td>";
+    html += "<td style='text-align: center;'><span class='dash-cluster-pill dash-cluster-pill--" + numCluster + "'>" + numCluster + "</span></td>";
     html += "</tr>";
   }
   html += "</tbody></table></div>";
@@ -142,74 +229,118 @@ function dibujarTabla() {
   contenedor.innerHTML = html;
 }
 
-// Notifica cambios en los datos a los demás módulos
+// Notifica a los selectores y barra de estado que los datos han cambiado
 function notificarCambioDatos() {
-  if (typeof actualizarTiposColumnas === "function") actualizarTiposColumnas();
-  if (typeof actualizarSelectoresVariables === "function") actualizarSelectoresVariables();
-  if (typeof actualizarResolucionPasoAPaso === "function") actualizarResolucionPasoAPaso();
+  if (typeof actualizarTiposColumnas === "function") {
+    actualizarTiposColumnas();
+  }
+  if (typeof actualizarSelectoresVariables === "function") {
+    actualizarSelectoresVariables();
+  }
+  if (typeof actualizarResolucionPasoAPaso === "function") {
+    actualizarResolucionPasoAPaso();
+  }
   if (typeof actualizarBarraEstado === "function" && typeof seccionVisible === "function") {
     actualizarBarraEstado(seccionVisible());
   }
 }
 
-// Cambia valor de celda
+// ---- Deshacer: guardamos una copia de los datos antes de cada cambio ----
+var historialDatos = [];
+
+function guardarCopiaDatos() {
+  var copia = JSON.stringify({ columnas: datos.columnas, filas: datos.filas, asignaciones: datos.asignaciones });
+  historialDatos.push(copia);
+  // no guardamos demasiadas copias
+  if (historialDatos.length > 20) historialDatos.shift();
+}
+
+function deshacerCambio() {
+  if (historialDatos.length === 0) {
+    if (typeof window.mostrarToast === "function") window.mostrarToast("No hay cambios para deshacer.", "aviso");
+    return;
+  }
+  var copia = JSON.parse(historialDatos.pop());
+  datos.columnas = copia.columnas;
+  datos.filas = copia.filas;
+  datos.asignaciones = copia.asignaciones;
+  dibujarTabla();
+  notificarCambioDatos();
+  if (typeof window.mostrarToast === "function") window.mostrarToast("Se deshizo el último cambio.", "info");
+}
+
+// Cambia el valor de una celda en la estructura de datos
 function cambiarCelda(fila, columna, valor) {
-  if (valor === "" || valor === null || valor === undefined) {
+  guardarCopiaDatos();
+  if (valor === "") {
     datos.columnas[columna].valores[fila] = null;
   } else {
     var num = Number(valor);
-    if (!isNaN(num) && String(valor).trim() !== "") {
+    if (!isNaN(num) && valor.trim() !== "") {
       datos.columnas[columna].valores[fila] = num;
     } else {
       datos.columnas[columna].valores[fila] = valor;
     }
   }
-  notificarCambioDatos();
-}
-
-// Cambia nombre de columna
-function cambiarNombreColumna(columna, nombre) {
-  datos.columnas[columna].nombre = nombre;
-  notificarCambioDatos();
-}
-
-// Permite al usuario definir el tipo de variable (Continua, Discreta, Nominal, Ordinal)
-function cambiarTipoVariable(columna, tipoElegido) {
-  if (!datos.columnas[columna]) return;
-  var col = datos.columnas[columna];
-  col.tipoVariable = tipoElegido;
-
-  if (tipoElegido === "Numérica Continua" || tipoElegido === "Numérica Discreta") {
-    col.tipo = "numerica";
-    // Convertir valores a números si es posible
-    for (var f = 0; f < col.valores.length; f++) {
-      var num = Number(col.valores[f]);
-      if (!isNaN(num) && col.valores[f] !== "" && col.valores[f] !== null) {
-        col.valores[f] = num;
-      }
-    }
-  } else {
-    col.tipo = "categorica";
+  if (typeof actualizarTiposColumnas === "function") {
+    actualizarTiposColumnas();
   }
+  if (typeof actualizarResolucionPasoAPaso === "function") {
+    actualizarResolucionPasoAPaso();
+  }
+}
 
+// Cambia el nombre de una columna
+function cambiarNombreColumna(columna, nombre) {
+  guardarCopiaDatos();
+  datos.columnas[columna].nombre = nombre;
+  if (typeof actualizarSelectoresVariables === "function") {
+    actualizarSelectoresVariables();
+  }
+  if (typeof actualizarResolucionPasoAPaso === "function") {
+    actualizarResolucionPasoAPaso();
+  }
+}
+
+// Agrega una fila vacía
+function agregarFila() {
+  guardarCopiaDatos();
+  for (var c = 0; c < datos.columnas.length; c++) {
+    datos.columnas[c].valores.push(null);
+  }
+  datos.filas++;
+  if (datos.asignaciones) datos.asignaciones.push(0);
   dibujarTabla();
   notificarCambioDatos();
+}
 
-  if (typeof window.mostrarToast === "function") {
-    window.mostrarToast("Variable '" + col.nombre + "' definida como " + tipoElegido + ".", "info");
+// Agrega una columna vacía
+function agregarColumna() {
+  guardarCopiaDatos();
+  var nuevoNombre = "C" + (datos.columnas.length + 1);
+  var nuevaColumna = { nombre: nuevoNombre, tipo: "numerica", valores: [] };
+  for (var f = 0; f < datos.filas; f++) {
+    nuevaColumna.valores.push(null);
   }
+  datos.columnas.push(nuevaColumna);
+  dibujarTabla();
+  notificarCambioDatos();
 }
 
-// Agrega 1 fila
-function agregarFila() {
-  agregarFilas(1);
+// Lee la cantidad que puso el usuario en una cajita (si no hay nada, es 1)
+function leerCantidad(idInput) {
+  var input = document.getElementById(idInput);
+  var cant = input ? parseInt(input.value, 10) : 1;
+  if (isNaN(cant) || cant < 1) cant = 1;
+  if (cant > 500) cant = 500; // limite para que no se cuelgue la pagina
+  return cant;
 }
 
-// Agrega N filas determinadas por el usuario
-function agregarFilas(cantidad) {
-  var n = Number(cantidad) || 1;
-  if (n <= 0) return;
-  for (var i = 0; i < n; i++) {
+// Agrega las filas que el usuario pidio
+function agregarVariasFilas() {
+  var cant = leerCantidad("input-cant-filas");
+  guardarCopiaDatos();
+  for (var i = 0; i < cant; i++) {
     for (var c = 0; c < datos.columnas.length; c++) {
       datos.columnas[c].valores.push(null);
     }
@@ -219,30 +350,17 @@ function agregarFilas(cantidad) {
   dibujarTabla();
   notificarCambioDatos();
   if (typeof window.mostrarToast === "function") {
-    window.mostrarToast(n + (n === 1 ? " fila agregada." : " filas agregadas."), "exito");
+    window.mostrarToast("Se agregaron " + cant + (cant === 1 ? " fila." : " filas."), "exito");
   }
 }
 
-// Agrega 1 columna
-function agregarColumna() {
-  agregarColumnas(1);
-}
-
-// Agrega M columnas determinadas por el usuario
-function agregarColumnas(cantidad, tipoDefault) {
-  var m = Number(cantidad) || 1;
-  if (m <= 0) return;
-  var tipoVar = tipoDefault || "Numérica Continua";
-  var tipoBase = (tipoVar.indexOf("Numérica") !== -1) ? "numerica" : "categorica";
-
-  for (var i = 0; i < m; i++) {
-    var nuevoNombre = "Var" + (datos.columnas.length + 1);
-    var nuevaColumna = {
-      nombre: nuevoNombre,
-      tipo: tipoBase,
-      tipoVariable: tipoVar,
-      valores: []
-    };
+// Agrega las columnas que el usuario pidio
+function agregarVariasColumnas() {
+  var cant = leerCantidad("input-cant-columnas");
+  if (cant > 50) cant = 50;
+  guardarCopiaDatos();
+  for (var i = 0; i < cant; i++) {
+    var nuevaColumna = { nombre: "C" + (datos.columnas.length + 1), tipo: "numerica", valores: [] };
     for (var f = 0; f < datos.filas; f++) {
       nuevaColumna.valores.push(null);
     }
@@ -251,53 +369,39 @@ function agregarColumnas(cantidad, tipoDefault) {
   dibujarTabla();
   notificarCambioDatos();
   if (typeof window.mostrarToast === "function") {
-    window.mostrarToast(m + (m === 1 ? " columna agregada." : " columnas agregadas."), "exito");
+    window.mostrarToast("Se agregaron " + cant + (cant === 1 ? " columna." : " columnas."), "exito");
   }
 }
 
-// Redimensiona la tabla al número exacto de filas y columnas que el usuario determine
-function redimensionarTabla(filasDeseadas, colsDeseadas) {
-  var nFilas = Math.max(1, Number(filasDeseadas) || 1);
-  var nCols = Math.max(1, Number(colsDeseadas) || 1);
-
-  // Ajustar columnas
-  while (datos.columnas.length < nCols) {
-    var num = datos.columnas.length + 1;
-    datos.columnas.push({
-      nombre: "Var" + num,
-      tipo: "numerica",
-      tipoVariable: "Numérica Continua",
-      valores: []
-    });
-  }
-  if (datos.columnas.length > nCols) {
-    datos.columnas.splice(nCols);
-  }
-
-  // Ajustar valores de filas por columna
-  for (var c = 0; c < datos.columnas.length; c++) {
-    while (datos.columnas[c].valores.length < nFilas) {
-      datos.columnas[c].valores.push(null);
-    }
-    if (datos.columnas[c].valores.length > nFilas) {
-      datos.columnas[c].valores.splice(nFilas);
-    }
-  }
-
-  datos.filas = nFilas;
-  datos.asignaciones = new Array(nFilas).fill(0);
-
-  dibujarTabla();
-  notificarCambioDatos();
-
-  if (typeof window.mostrarToast === "function") {
-    window.mostrarToast("Tabla redimensionada a " + nFilas + " filas y " + nCols + " columnas.", "exito");
+// Color del encabezado de la tabla (lo elige el usuario)
+function cambiarColorEncabezado(color) {
+  if (!color) return;
+  document.documentElement.style.setProperty("--color-tabla-head-bg", color);
+  try {
+    localStorage.setItem("multistats_color_encabezado", color);
+  } catch (e) {
+    // si el navegador no deja guardar, no pasa nada
   }
 }
 
-// Elimina fila
+function cargarColorEncabezado() {
+  var color = null;
+  try {
+    color = localStorage.getItem("multistats_color_encabezado");
+  } catch (e) {
+    color = null;
+  }
+  if (color) {
+    cambiarColorEncabezado(color);
+    var input = document.getElementById("input-color-encabezado");
+    if (input) input.value = color;
+  }
+}
+
+// Elimina una fila con confirmación
 function eliminarFila(fila) {
   if (!confirm("¿Eliminar la fila " + (fila + 1) + "?")) return;
+  guardarCopiaDatos();
   for (var c = 0; c < datos.columnas.length; c++) {
     datos.columnas[c].valores.splice(fila, 1);
   }
@@ -307,16 +411,18 @@ function eliminarFila(fila) {
   notificarCambioDatos();
 }
 
-// Elimina columna
+// Elimina una columna con confirmación
 function eliminarColumna(columna) {
-  if (!confirm("¿Eliminar la columna '" + datos.columnas[columna].nombre + "'?")) return;
+  if (!confirm("¿Eliminar la columna " + datos.columnas[columna].nombre + "?")) return;
+  guardarCopiaDatos();
   datos.columnas.splice(columna, 1);
   dibujarTabla();
   notificarCambioDatos();
 }
 
-// Reemplaza todos los datos
+// Reemplaza toda la estructura de datos (usado por importación y pegado)
 function reemplazarDatos(nuevasColumnas) {
+  guardarCopiaDatos();
   datos.columnas = nuevasColumnas;
   datos.filas = 0;
   if (nuevasColumnas.length > 0) {
@@ -327,117 +433,4 @@ function reemplazarDatos(nuevasColumnas) {
   datos.resultados = null;
   dibujarTabla();
   notificarCambioDatos();
-}
-
-// Ventana modal / diálogo para que el usuario determine cuántas filas y columnas desea agregar
-function abrirModalAgregarDimensiones() {
-  var idModal = "dash-modal-dimensiones";
-  var modal = document.getElementById(idModal);
-  if (!modal) {
-    modal = document.createElement("div");
-    modal.id = idModal;
-    modal.className = "dash-modal-overlay";
-    document.body.appendChild(modal);
-  }
-
-  modal.innerHTML =
-    "<div class='dash-modal-contenido' style='max-width: 440px;'>" +
-      "<div class='dash-modal-header'>" +
-        "<h3 class='dash-modal-titulo'>📐 Dimensiones de la Tabla</h3>" +
-        "<button type='button' class='dash-modal-cerrar' onclick=\"document.getElementById('" + idModal + "').style.display='none'\">×</button>" +
-      "</div>" +
-      "<div class='dash-modal-cuerpo' style='padding: 16px; display: flex; flex-direction: column; gap: 14px;'>" +
-        "<p style='margin:0; font-size:12.5px; color:#4a6b66;'>Determina cuántas filas y columnas deseas agregar o redimensiona la hoja:</p>" +
-        "<div style='display: grid; grid-template-columns: 1fr 1fr; gap: 12px;'>" +
-          "<div class='dash-campo'>" +
-            "<label class='dash-campo-label' for='modal-dim-filas'>Filas a agregar:</label>" +
-            "<input type='number' id='modal-dim-filas' class='dash-input-num' value='5' min='1' max='500'>" +
-          "</div>" +
-          "<div class='dash-campo'>" +
-            "<label class='dash-campo-label' for='modal-dim-cols'>Columnas a agregar:</label>" +
-            "<input type='number' id='modal-dim-cols' class='dash-input-num' value='1' min='1' max='50'>" +
-          "</div>" +
-        "</div>" +
-        "<div style='display:flex; gap:8px;'>" +
-          "<button type='button' class='dash-btn-outline' style='flex:1;' onclick='ejecutarAgregarDimensiones()'>➕ Agregar a existentes</button>" +
-          "<button type='button' class='dash-btn-outline' style='flex:1; border-color:#00a896; color:#005953;' onclick='ejecutarRedimensionarExacto()'>🔄 Redimensionar total</button>" +
-        "</div>" +
-      "</div>" +
-    "</div>";
-
-  modal.style.display = "flex";
-}
-
-function ejecutarAgregarDimensiones() {
-  var f = Number(document.getElementById("modal-dim-filas").value) || 0;
-  var c = Number(document.getElementById("modal-dim-cols").value) || 0;
-  if (f > 0) agregarFilas(f);
-  if (c > 0) agregarColumnas(c);
-  document.getElementById("dash-modal-dimensiones").style.display = "none";
-}
-
-function ejecutarRedimensionarExacto() {
-  var f = Number(document.getElementById("modal-dim-filas").value) || 6;
-  var c = Number(document.getElementById("modal-dim-cols").value) || 3;
-  redimensionarTabla(f, c);
-  document.getElementById("dash-modal-dimensiones").style.display = "none";
-}
-
-// Ventana modal para que el usuario pueda definir qué tipo de variable desea
-function abrirModalTipoVariable(colIndex) {
-  var col = datos.columnas[colIndex];
-  if (!col) return;
-
-  var idModal = "dash-modal-tipo-var";
-  var modal = document.getElementById(idModal);
-  if (!modal) {
-    modal = document.createElement("div");
-    modal.id = idModal;
-    modal.className = "dash-modal-overlay";
-    document.body.appendChild(modal);
-  }
-
-  var tipoActual = col.tipoVariable || (col.tipo === "numerica" ? "Numérica Continua" : "Categórica Nominal");
-
-  modal.innerHTML =
-    "<div class='dash-modal-contenido' style='max-width: 440px;'>" +
-      "<div class='dash-modal-header'>" +
-        "<h3 class='dash-modal-titulo'>⚙️ Definir Tipo de Variable: " + escaparHTML(col.nombre) + "</h3>" +
-        "<button type='button' class='dash-modal-cerrar' onclick=\"document.getElementById('" + idModal + "').style.display='none'\">×</button>" +
-      "</div>" +
-      "<div class='dash-modal-cuerpo' style='padding: 16px; display: flex; flex-direction: column; gap: 14px;'>" +
-        "<p style='margin:0; font-size:12.5px; color:#4a6b66;'>Selecciona la naturaleza de la variable según los requisitos de tu investigación estadística:</p>" +
-        "<div class='dash-campo'>" +
-          "<label class='dash-campo-label'>Tipo de variable deseado:</label>" +
-          "<select id='modal-select-tipo-var' class='dash-select'>" +
-            "<option value='Numérica Continua'" + (tipoActual === "Numérica Continua" ? " selected" : "") + ">📊 Numérica Continua (ej. Notas, Horas, Medidas reales)</option>" +
-            "<option value='Numérica Discreta'" + (tipoActual === "Numérica Discreta" ? " selected" : "") + ">🔢 Numérica Discreta (ej. Conteos, Años cumplidos, Frecuencias)</option>" +
-            "<option value='Categórica Nominal'" + (tipoActual === "Categórica Nominal" ? " selected" : "") + ">🏷️ Categórica Nominal (ej. Nombres, Códigos, Ciudad)</option>" +
-            "<option value='Categórica Ordinal'" + (tipoActual === "Categórica Ordinal" ? " selected" : "") + ">📈 Categórica Ordinal (ej. Nivel Socioeconómico, Grados)</option>" +
-          "</select>" +
-        "</div>" +
-        "<div class='dash-campo'>" +
-          "<label class='dash-campo-label'>Nombre de la variable:</label>" +
-          "<input type='text' id='modal-input-nombre-var' class='dash-input-num' value='" + escaparHTML(col.nombre) + "'>" +
-        "</div>" +
-        "<div style='display:flex; justify-content:flex-end; gap:8px; margin-top:8px;'>" +
-          "<button type='button' class='dash-btn-outline' onclick=\"document.getElementById('" + idModal + "').style.display='none'\">Cancelar</button>" +
-          "<button type='button' class='dash-btn-ejecutar' style='margin:0;' onclick='guardarTipoVariableModal(" + colIndex + ")'>Guardar tipo</button>" +
-        "</div>" +
-      "</div>" +
-    "</div>";
-
-  modal.style.display = "flex";
-}
-
-function guardarTipoVariableModal(colIndex) {
-  var selTipo = document.getElementById("modal-select-tipo-var").value;
-  var inpNombre = document.getElementById("modal-input-nombre-var").value.trim();
-
-  if (inpNombre) {
-    cambiarNombreColumna(colIndex, inpNombre);
-  }
-  cambiarTipoVariable(colIndex, selTipo);
-
-  document.getElementById("dash-modal-tipo-var").style.display = "none";
 }

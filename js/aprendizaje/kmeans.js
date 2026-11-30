@@ -68,7 +68,19 @@ function inicializarCentroides(matriz, k) {
   return centroides;
 }
 
-function ejecutarKmeans(matriz, k, maxIter, tipoDistancia, q) {
+// Revisa que la lista de indices iniciales sirva (k indices distintos y dentro de la matriz)
+function indicesInicialesValidos(indices, k, n) {
+  if (!indices || indices.length !== k) return false;
+  for (var i = 0; i < indices.length; i++) {
+    if (indices[i] < 0 || indices[i] >= n) return false;
+    if (indices.indexOf(indices[i]) !== i) return false; // repetido
+  }
+  return true;
+}
+
+// indicesIniciales (opcional): las observaciones que se usan como centroides al inicio,
+// como en clase (C1 = A, C2 = D). Si no se pasa, se eligen al azar.
+function ejecutarKmeans(matriz, k, maxIter, tipoDistancia, q, indicesIniciales) {
   if (maxIter === undefined) maxIter = 100;
   if (tipoDistancia === undefined) tipoDistancia = "euclidiana";
   if (q === undefined) q = 2;
@@ -76,26 +88,41 @@ function ejecutarKmeans(matriz, k, maxIter, tipoDistancia, q) {
   if (k < 1 || k > matriz.length) return null;
 
   var d = matriz[0].length;
-  var centroides = inicializarCentroides(matriz, k);
+  var centroides;
+  if (indicesInicialesValidos(indicesIniciales, k, matriz.length)) {
+    centroides = [];
+    for (var ci = 0; ci < k; ci++) centroides.push(matriz[indicesIniciales[ci]].slice());
+  } else {
+    centroides = inicializarCentroides(matriz, k);
+  }
+  var centroidesIniciales = [];
+  for (var cc = 0; cc < k; cc++) centroidesIniciales.push(centroides[cc].slice());
+
   var asignaciones = [];
   var iteraciones = 0;
   var convergio = false;
+  // aqui guardamos cada iteracion para mostrarla en la resolucion paso a paso
+  var historial = [];
 
   for (var it = 0; it < maxIter; it++) {
     iteraciones = it + 1;
     var nuevasAsignaciones = [];
+    var tablaDistancias = [];
 
     for (var i = 0; i < matriz.length; i++) {
       var mejor = 0;
       var mejorDist = calcularDistancia(matriz[i], centroides[0], tipoDistancia, q);
+      var filaDist = [mejorDist];
       for (var c = 1; c < k; c++) {
         var dist = calcularDistancia(matriz[i], centroides[c], tipoDistancia, q);
+        filaDist.push(dist);
         if (dist < mejorDist) {
           mejorDist = dist;
           mejor = c;
         }
       }
       nuevasAsignaciones.push(mejor);
+      tablaDistancias.push(filaDist);
     }
 
     var nuevosCentroides = [];
@@ -128,6 +155,13 @@ function ejecutarKmeans(matriz, k, maxIter, tipoDistancia, q) {
       }
     }
 
+    historial.push({
+      centroides: centroides,
+      distancias: tablaDistancias,
+      asignaciones: nuevasAsignaciones,
+      nuevosCentroides: nuevosCentroides
+    });
+
     centroides = nuevosCentroides;
     asignaciones = nuevasAsignaciones;
 
@@ -158,6 +192,8 @@ function ejecutarKmeans(matriz, k, maxIter, tipoDistancia, q) {
     tamanos: tamanos,
     k: k,
     n: matriz.length,
-    tipoDistancia: tipoDistancia
+    tipoDistancia: tipoDistancia,
+    centroidesIniciales: centroidesIniciales,
+    historial: historial
   };
 }

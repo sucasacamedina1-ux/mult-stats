@@ -258,8 +258,12 @@ const scripts = [
   'js/aprendizaje/distancias.js',
   'js/aprendizaje/kmeans.js',
   'js/aprendizaje/kmedoids.js',
+  'js/aprendizaje/jerarquico.js',
+  'js/aprendizaje/pam.js',
+  'js/aprendizaje/evaluacion.js',
   'js/graficos/graficos.js',
   'js/resultados/resultados.js',
+  'js/aprendizaje/pasos_cluster.js',
   'js/aprendizaje/pasos.js',
   'js/principal.js',
   'js/base/navegacion.js'

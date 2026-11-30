@@ -56,6 +56,11 @@ function tablaFrecuenciasIntervalos(valores, numIntervalos) {
 
   if (validos.length === 0) return null;
 
+  // Si en vez de un numero llega una lista, son los limites que escribio el usuario
+  if (Array.isArray(numIntervalos)) {
+    return tablaFrecuenciasLimites(validos, numIntervalos);
+  }
+
   var min = minimo(validos);
   var max = maximo(validos);
   var rango = max - min;
@@ -139,5 +144,89 @@ function tablaFrecuenciasIntervalos(valores, numIntervalos) {
     total: validos.length,
     numIntervalos: numIntervalos,
     amplitud: amplitud
+  };
+}
+
+// Convierte el texto "10, 13, 16, 20" en una lista de numeros ordenada.
+// Devuelve null si el texto esta vacio, o un texto con el error si algo esta mal.
+function leerLimitesTexto(texto) {
+  if (texto === null || texto === undefined || String(texto).trim() === "") return null;
+  var partes = String(texto).split(/[;,\s]+/);
+  var limites = [];
+  for (var i = 0; i < partes.length; i++) {
+    if (partes[i] === "") continue;
+    var num = Number(partes[i]);
+    if (isNaN(num)) return "\"" + partes[i] + "\" no es un número.";
+    if (limites.indexOf(num) === -1) limites.push(num);
+  }
+  if (limites.length < 2) return "Escribe al menos 2 límites (por ejemplo: 10, 15, 20).";
+  limites.sort(function (a, b) { return a - b; });
+  return limites;
+}
+
+// Tabla de frecuencias con los limites que eligio el usuario.
+// Ej: [10, 13, 16, 20] da los intervalos [10, 13), [13, 16), [16, 20]
+function tablaFrecuenciasLimites(validos, limites) {
+  var intervalos = [];
+  for (var k = 0; k < limites.length - 1; k++) {
+    intervalos.push({
+      limiteInferior: limites[k],
+      limiteSuperior: limites[k + 1],
+      marcaClase: (limites[k] + limites[k + 1]) / 2,
+      absoluta: 0,
+      relativa: 0,
+      porcentual: 0,
+      acumulada: 0,
+      relativaAcumulada: 0
+    });
+  }
+
+  // contamos, y los que no entran en ningun intervalo quedan fuera de rango
+  var dentro = 0;
+  var fuera = 0;
+  for (var j = 0; j < validos.length; j++) {
+    var val = validos[j];
+    var entro = false;
+    for (var k2 = 0; k2 < intervalos.length; k2++) {
+      var esUltimo = (k2 === intervalos.length - 1);
+      if (val >= intervalos[k2].limiteInferior &&
+          (val < intervalos[k2].limiteSuperior || (esUltimo && val <= intervalos[k2].limiteSuperior))) {
+        intervalos[k2].absoluta++;
+        entro = true;
+        break;
+      }
+    }
+    if (entro) dentro++;
+    else fuera++;
+  }
+
+  // las frecuencias relativas se sacan con los datos que si entraron
+  var acum = 0;
+  var relAcum = 0;
+  for (var m = 0; m < intervalos.length; m++) {
+    intervalos[m].relativa = dentro > 0 ? intervalos[m].absoluta / dentro : 0;
+    intervalos[m].porcentual = intervalos[m].relativa * 100;
+    acum += intervalos[m].absoluta;
+    relAcum += intervalos[m].relativa;
+    intervalos[m].acumulada = acum;
+    intervalos[m].relativaAcumulada = relAcum;
+  }
+
+  // si todos los intervalos tienen el mismo ancho mostramos la amplitud, si no es "variable"
+  var amplitud = limites[1] - limites[0];
+  for (var a = 1; a < limites.length - 1; a++) {
+    if (Math.abs((limites[a + 1] - limites[a]) - amplitud) > 1e-9) {
+      amplitud = null;
+      break;
+    }
+  }
+
+  return {
+    intervalos: intervalos,
+    total: dentro,
+    numIntervalos: intervalos.length,
+    amplitud: amplitud,
+    fueraDeRango: fuera,
+    personalizados: true
   };
 }

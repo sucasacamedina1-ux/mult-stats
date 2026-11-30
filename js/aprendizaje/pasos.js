@@ -1,138 +1,166 @@
-// Módulo de Resolución Paso a Paso, Fórmulas, Requisitos y Controlador Dinámico del Dashboard
-// MultiStats / UNA FIEI
+// Módulo de Resolución Paso a Paso y Controlador del Dashboard
+// MultiStats / UNA FINESI - Formato Paso a Paso y Visualización
 
-// -----------------------------------------------------------------------------
-// 1. ESTADO GLOBAL DE OPCIONES Y REGISTRO DE FÓRMULAS / REQUISITOS
-// -----------------------------------------------------------------------------
-
-// Opciones activas seleccionadas en la barra lateral izquierda (Multi-selección)
-var opcionesActivas = ["kmeans", "tendencia", "correlacion", "conclusiones"];
-
-// Configuración dinámica actual de parámetros
-var configDashboard = {
-  // Clustering
-  algoritmo: "kmeans",
-  k: 2,
-  distancia: "euclidiana",
-  qMinkowski: 2,
-  centroidesTipo: "aleatorio",
-  enlaceJerarquico: "ward",
-  // Preprocesamiento
-  imputacionFaltantes: "media",
-  metodoOutliers: "iqr",
-  tratarOutliers: "resaltar",
-  tipoEscalamiento: "ninguno",
-  tipoTransformacion: "ninguna",
-  // Univariado e Intervalos
-  variableUnivariadaIdx: 0,
-  metodoIntervalos: "sturges", // "sturges" o "manual_k"
-  numIntervalos: 5,
-  // Multivariado
-  varXIdx: 0,
-  varYIdx: 1,
-  tipoCorrelacion: "pearson",
-  // Interpretación
-  estiloConclusiones: "academico",
-  nivelConfianza: "0.95"
-};
-
-// Registro de Fórmulas y Requisitos del Sistema
-var formulasRegistro = [
+// CATALOGO DE FORMULAS
+// Aqui estan todas las formulas que se pueden poner en la resolucion paso a paso.
+// "activa" dice si se muestra o no, y el orden de la lista es el orden de las tarjetas.
+// "grupo" es para los botones de filtro (Media, Varianza, Covarianza...).
+var catalogoFormulas = [
   {
-    id: "media",
-    numero: 1,
-    nombre: "Media y mediana",
-    formula: "x̄ = Σxᵢ / n",
-    descripcion: "Medidas de localización que ubican el centro de la distribución para cada variable cuantitativa.",
-    justificacion: "Requisito: Variables numéricas continuas o discretas. Justifica el centro de gravedad muestral y la posición de los centroides iniciales para clustering.",
-    activa: true,
-    categoria: "media"
+    id: "media", nombre: "Media y mediana", formula: "x̄ = Σxᵢ / n", grupo: "media", activa: true,
+    descripcion: "La media es el promedio de los datos. La mediana es el valor del centro cuando se ordenan y no le afectan tanto los valores extremos."
   },
   {
-    id: "varianza",
-    numero: 2,
-    nombre: "Varianza muestral",
-    formula: "s² = Σ(xᵢ - x̄)² / (n - 1)",
-    descripcion: "Cuantifica el grado de dispersión cuadrática promedio de los datos respecto a su media aritmética.",
-    justificacion: "Requisito: Mínimo 2 observaciones válidas (n ≥ 2). Justifica si es necesario aplicar estandarización cuando las escalas o varianzas de las variables difieren significativamente.",
-    activa: true,
-    categoria: "varianza"
+    id: "varianza", nombre: "Varianza muestral", formula: "s² = Σ(xᵢ - x̄)² / (n - 1)", grupo: "varianza", activa: true,
+    descripcion: "Mide qué tan alejados están los datos de la media. Se divide entre n - 1 porque trabajamos con una muestra."
   },
   {
-    id: "desviacion",
-    numero: 3,
-    nombre: "Desviación estándar y cuartiles",
-    formula: "s = √s²",
-    descripcion: "Mide la dispersión en las mismas unidades de la variable original e identifica cuartiles y rango intercuartílico.",
-    justificacion: "Requisito: Control de heterogeneidad relativa. Justifica el criterio de Tukey (1.5 × IQR) para aislar datos atípicos antes de ajustar modelos o agrupar.",
-    activa: true,
-    categoria: "varianza"
+    id: "desviacion", nombre: "Desviación estándar y cuartiles", formula: "s = √s²", grupo: "varianza", activa: true,
+    descripcion: "La desviación está en las mismas unidades que los datos. Con los cuartiles sacamos el IQR y los límites para ver si hay atípicos."
   },
   {
-    id: "covarianza",
-    numero: 4,
-    nombre: "Covarianza",
-    formula: "Cov = Σ(xᵢ - x̄)(yᵢ - ȳ) / (n - 1)",
-    descripcion: "Evalúa la covariabilidad conjunta de pares de variables para identificar si varían en la misma dirección o en direcciones opuestas.",
-    justificacion: "Requisito: Pares cuantitativos apareados. Justifica la base matricial del análisis multivariado y la estructura de dispersión conjunta.",
-    activa: true,
-    categoria: "covarianza"
+    id: "outliers", nombre: "Detección de outliers (IQR y Z-Score)", formula: "Z = (xᵢ - μ) / σ → atípico si |Z| > umbral ; IQR: [Q₁ - 1.5·IQR , Q₃ + 1.5·IQR]", grupo: "varianza", activa: true, ancha: true,
+    descripcion: "Un outlier se aleja mucho del resto y puede mover los centroides. Se revisa con el IQR y con el Z-Score (σ poblacional); el umbral |Z| se elige en el panel de parámetros."
   },
   {
-    id: "correlacion",
-    numero: 5,
-    nombre: "Correlación de Pearson",
-    formula: "r = Cov / (sₓ · sy)",
-    descripcion: "Mide la intensidad y dirección de la relación lineal estandarizada entre pares de variables en el intervalo [-1, 1].",
-    justificacion: "Requisito: Variables cuantitativas continuas con tendencia aproximadamente lineal. Justifica evaluar multicolinealidad entre dimensiones del clustering.",
-    activa: true,
-    categoria: "correlacion"
+    id: "covarianza", nombre: "Covarianza", formula: "Cov = Σ(xᵢ - x̄)(yᵢ - ȳ) / (n - 1)", grupo: "covarianza", activa: true,
+    descripcion: "Dice si las dos variables se mueven juntas: positiva si suben juntas, negativa si una sube y la otra baja."
   },
   {
-    id: "cluster",
-    numero: 6,
-    nombre: "Clúster K-Means",
-    formula: "d(p, C) = √Σ(pᵢ - cᵢ)²",
-    descripcion: "Algoritmo de agrupamiento no supervisado que particiona n observaciones en K clústeres minimizando la suma de cuadrados intra-clúster.",
-    justificacion: "Requisito: Variables numéricas comparables. Justifica la segmentación objetiva de patrones naturales sin etiquetas previas.",
-    activa: true,
-    categoria: "cluster"
+    id: "correlacion", nombre: "Correlación de Pearson", formula: "r = Cov / (sₓ · sy)", grupo: "correlacion", activa: true,
+    descripcion: "Es la covarianza pero sin unidades, va de -1 a 1. Mientras más cerca de 1 o -1, más fuerte es la relación lineal."
+  },
+  {
+    id: "cluster", nombre: "Clúster (K-Means, K-Medoids, PAM, CLARA o jerárquico)", formula: "d(p, C) = √Σ(pᵢ - cᵢ)²", grupo: "cluster", activa: true, ancha: true,
+    descripcion: "Agrupa las observaciones en K grupos. Cada punto va al centroide más cercano y los centroides se recalculan hasta que ya no cambian."
+  },
+  {
+    id: "silueta", nombre: "Coeficiente de silueta", formula: "s(i) = (b(i) - a(i)) / max(a(i), b(i))", grupo: "cluster", activa: true, ancha: true,
+    descripcion: "Evalúa la cohesión (qué tan cerca están los de un mismo grupo) y la separación (qué tan lejos están los otros grupos). 0.70 a 1 buena separación · 0.50 a 0.69 razonable · 0.25 a 0.49 débil · cerca de 0 superpuestos · menor que 0 posible asignación incorrecta."
+  },
+  {
+    id: "evaluacion", nombre: "Evaluación de la calidad (Davies-Bouldin y Calinski-Harabasz)", formula: "DB = (1/K) Σ máx (Sᵢ + Sⱼ) / d(cᵢ, cⱼ) ; CH = [B / (K - 1)] / [W / (n - K)]", grupo: "cluster", activa: true, ancha: true,
+    descripcion: "Además de la silueta: Davies-Bouldin mide qué tan parecidos son los grupos entre sí (menor es mejor) y Calinski-Harabasz compara la separación entre grupos con la dispersión interna (mayor es mejor)."
+  },
+  // estas vienen apagadas, el usuario las agrega si las necesita
+  {
+    id: "cv", nombre: "Coeficiente de variación", formula: "CV = (s / x̄) · 100", grupo: "varianza", activa: false,
+    descripcion: "Sirve para comparar la dispersión de variables con distintas unidades. Si es menor a 30% los datos se consideran homogéneos."
+  },
+  {
+    id: "error", nombre: "Error estándar de la media", formula: "EE = s / √n", grupo: "varianza", activa: false,
+    descripcion: "Indica cuánto podría cambiar la media si tomamos otra muestra del mismo tamaño."
+  },
+  {
+    id: "asimetria", nombre: "Asimetría de Fisher", formula: "g₁ = n / ((n-1)(n-2)) · Σ((xᵢ - x̄) / s)³", grupo: "varianza", activa: false,
+    descripcion: "Dice hacia dónde se cargan los datos: positiva es cola a la derecha, negativa es cola a la izquierda y cerca de 0 es simétrica."
+  },
+  {
+    id: "curtosis", nombre: "Curtosis", formula: "g₂ = n(n+1) / ((n-1)(n-2)(n-3)) · Σ((xᵢ - x̄) / s)⁴ - 3(n-1)² / ((n-2)(n-3))", grupo: "varianza", activa: false,
+    descripcion: "Mide qué tan puntiaguda es la distribución comparada con la normal (0 = como la normal)."
+  },
+  {
+    id: "zscore", nombre: "Puntuación Z (estandarización)", formula: "zᵢ = (xᵢ - x̄) / s", grupo: "media", activa: false,
+    descripcion: "Pasa los datos a media 0 y desviación 1. Se usa para comparar variables y antes de hacer el clúster."
+  },
+  {
+    id: "regresion", nombre: "Recta de regresión", formula: "Ŷ = b₀ + b₁X ; b₁ = Cov / sₓ² ; b₀ = ȳ - b₁x̄", grupo: "correlacion", activa: false,
+    descripcion: "Es la recta que mejor pasa por los puntos. b₁ dice cuánto cambia Y cuando X aumenta en 1."
   }
 ];
 
-// Fórmulas personalizadas agregadas por el usuario
-var formulasPersonalizadas = [];
+// copia del catalogo como estaba al inicio (para el boton Restablecer)
+var catalogoOriginal = JSON.stringify(catalogoFormulas);
 
-// Devuelve la lista completa de fórmulas para exports e informes
-function obtenerListaFormulasActivas() {
-  return formulasRegistro.concat(formulasPersonalizadas);
+// Variables que eligio el usuario para X e Y (se guarda el nombre de la columna)
+var variablesElegidas = { x: null, y: null };
+
+function buscarColumnaPorNombre(nombre) {
+  for (var c = 0; c < datos.columnas.length; c++) {
+    if (datos.columnas[c].nombre === nombre) return datos.columnas[c];
+  }
+  return null;
 }
 
-// -----------------------------------------------------------------------------
-// 2. EXTRACCIÓN Y ORDENAMIENTO DE TODAS LAS VARIABLES NUMÉRICAS
-// -----------------------------------------------------------------------------
+// Columnas que el usuario saco del calculo (por nombre). Las demas numericas
+// entran todas, asi una columna nueva se incluye sola apenas tiene numeros.
+var variablesExcluidas = [];
 
-function obtenerTodasVariablesNumericas() {
-  var numCols = [];
-  var catCol = null;
+function obtenerVariablesPrincipales() {
+  var colEtiquetas = null;
+  var numericas = [];
 
   for (var c = 0; c < datos.columnas.length; c++) {
     var col = datos.columnas[c];
-    if (col.tipo === "numerica" || (col.tipoVariable && col.tipoVariable.indexOf("Numérica") !== -1)) {
-      numCols.push({ col: col, idx: c });
-    } else if (!catCol && (col.tipo === "categorica" || (col.tipoVariable && col.tipoVariable.indexOf("Categórica") !== -1))) {
-      catCol = col;
+    if (col.tipo === "categorica" && !colEtiquetas) {
+      colEtiquetas = col;
+    } else if (col.tipo === "numerica" && variablesExcluidas.indexOf(col.nombre) === -1) {
+      numericas.push(col);
     }
   }
 
-  // Si no hay numéricas detectadas pero hay columnas, asumir numéricas las primeras
-  if (numCols.length === 0 && datos.columnas.length > 0) {
-    for (var i = 0; i < datos.columnas.length; i++) {
-      numCols.push({ col: datos.columnas[i], idx: i });
-    }
+  // primero vemos si el usuario eligio las variables en el panel de formulas
+  var colX = null;
+  var colY = null;
+  if (variablesElegidas.x) {
+    var elegidaX = buscarColumnaPorNombre(variablesElegidas.x);
+    if (elegidaX && numericas.indexOf(elegidaX) !== -1) colX = elegidaX;
+  }
+  if (variablesElegidas.y) {
+    var elegidaY = buscarColumnaPorNombre(variablesElegidas.y);
+    if (elegidaY && numericas.indexOf(elegidaY) !== -1 && elegidaY !== colX) colY = elegidaY;
   }
 
-  return { numericas: numCols, etiqueta: catCol };
+  // si no eligio, se toman las primeras numericas en el orden de la tabla
+  for (var i = 0; i < numericas.length; i++) {
+    if (!colX && numericas[i] !== colY) colX = numericas[i];
+    else if (!colY && numericas[i] !== colX) colY = numericas[i];
+  }
+
+  // todas las variables del calculo: primero X e Y, despues las demas en el orden de la tabla
+  var variables = [];
+  if (colX) variables.push(colX);
+  if (colY) variables.push(colY);
+  for (var v = 0; v < numericas.length; v++) {
+    if (variables.indexOf(numericas[v]) === -1) variables.push(numericas[v]);
+  }
+
+  return { etiquetas: colEtiquetas, x: colX, y: colY, variables: variables };
+}
+
+// Saca o vuelve a meter una columna en el calculo
+function usarVariable(nombre, usar) {
+  var pos = variablesExcluidas.indexOf(nombre);
+  if (usar && pos !== -1) variablesExcluidas.splice(pos, 1);
+  if (!usar && pos === -1) {
+    // tienen que quedar al menos 2 variables
+    if (obtenerVariablesPrincipales().variables.length <= 1) {
+      if (typeof window.mostrarToast === "function") window.mostrarToast("Se necesita al menos 1 variable en el cálculo.", "aviso");
+      dibujarPanelFormulas();
+      return;
+    }
+    variablesExcluidas.push(nombre);
+  }
+  aplicarCambioFormulas();
+}
+
+function usarVariablePorIndice(indice, usar) {
+  if (datos.columnas[indice]) usarVariable(datos.columnas[indice].nombre, usar);
+}
+
+// Arma el HTML de una tarjeta con su numero, formula y descripcion
+// formula y descripcion son opcionales (por ejemplo el cluster cambia si es K-Means o K-Medoids)
+function armarTarjeta(item, numero, titulo, cuerpo, formula, descripcion, ancha) {
+  var clase = (item.ancha || ancha) ? "dash-paso-card dash-paso-card--ancha" : "dash-paso-card";
+  return "<div class='" + clase + "' data-paso='" + item.grupo + "'>" +
+      "<div class='dash-paso-header'>" +
+        "<span class='dash-paso-num'>" + numero + "</span>" +
+        "<span class='dash-paso-titulo'>" + titulo + "</span>" +
+      "</div>" +
+      "<div class='dash-paso-formula'>" + (formula ? formula : item.formula) + "</div>" +
+      "<div class='dash-paso-desc'>" + (descripcion ? descripcion : item.descripcion) + "</div>" +
+      "<div class='dash-paso-cuerpo'>" + cuerpo + "</div>" +
+    "</div>";
 }
 
 function redondear(num, dec) {
@@ -141,970 +169,596 @@ function redondear(num, dec) {
   return Number(num).toFixed(dec);
 }
 
-// -----------------------------------------------------------------------------
-// 3. GENERACIÓN DE RESOLUCIÓN PASO A PASO CON CONTROL DE REQUISITOS
-// -----------------------------------------------------------------------------
-
+// Genera el HTML y cálculos de las tarjetas paso a paso
+// Trabaja con TODAS las variables numericas que estan en el calculo (no solo X e Y)
 function actualizarResolucionPasoAPaso() {
   var contenedor = document.getElementById("dash-pasos-grid");
   if (!contenedor) return;
 
-  var infoVars = obtenerTodasVariablesNumericas();
-  var numCols = infoVars.numericas;
-
-  if (numCols.length === 0) {
-    contenedor.innerHTML = "<p style='color:#6f928d; padding:16px;'>Agrega variables numéricas en la tabla para calcular la resolución paso a paso.</p>";
+  var vars = obtenerVariablesPrincipales();
+  if (!vars.x) {
+    contenedor.innerHTML = "<p style='color:#6f928d; padding:16px;'>Agrega al menos una variable numérica para ver la resolución paso a paso.</p>";
     return;
   }
 
-  var n = datos.filas;
+  // filas completas en todas las variables (las mismas que usa el cluster)
+  var info = obtenerDatosCluster(vars);
+  var n = info.matriz.length;
   if (n < 2) {
-    contenedor.innerHTML = "<p style='color:#6f928d; padding:16px;'>Se necesitan al menos 2 observaciones para calcular la estadística descriptiva y el agrupamiento.</p>";
+    contenedor.innerHTML = "<p style='color:#6f928d; padding:16px;'>Se necesitan al menos 2 filas con datos numéricos completos.</p>";
     return;
   }
 
-  // Etiquetas de filas
-  var etiquetas = [];
-  for (var f = 0; f < n; f++) {
-    if (infoVars.etiqueta && infoVars.etiqueta.valores[f]) {
-      etiquetas.push(String(infoVars.etiqueta.valores[f]));
-    } else {
-      etiquetas.push(String.fromCharCode(65 + (f % 26)));
-    }
+  var etiquetas = info.etiquetas;
+  var nombres = info.nombres;
+  var p = nombres.length;
+
+  // separamos los valores de cada variable (columna de la matriz)
+  var valores = [];
+  for (var j = 0; j < p; j++) {
+    var colValores = [];
+    for (var i = 0; i < n; i++) colValores.push(info.matriz[i][j]);
+    valores.push(colValores);
   }
 
-  // Cálculos univariados ordenados para cada variable
-  var statsVars = [];
-  for (var v = 0; v < numCols.length; v++) {
-    var cInfo = numCols[v];
-    var vals = valoresNumericosValidos(cInfo.col.valores);
-    var sX = vals.reduce(function(a, b) { return a + b; }, 0);
-    var med = vals.length > 0 ? (sX / vals.length) : 0;
-    var medianaVal = mediana(vals) || 0;
-    var modaVal = moda(vals);
-    var dCuad = vals.map(function(val) { return Math.pow(val - med, 2); });
-    var sCuad = dCuad.reduce(function(a, b) { return a + b; }, 0);
-    var varMuestral = vals.length > 1 ? (sCuad / (vals.length - 1)) : 0;
-    var desvMuestral = Math.sqrt(varMuestral);
-    var cv = med !== 0 ? (desvMuestral / Math.abs(med)) * 100 : 0;
-    var minVal = minimo(vals);
-    var maxVal = maximo(vals);
-    var ctz = cuartiles(vals);
-
-    statsVars.push({
-      nombre: cInfo.col.nombre,
-      idx: cInfo.idx,
-      tipoVariable: cInfo.col.tipoVariable || "Numérica Continua",
-      valores: vals,
-      suma: sX,
-      media: med,
-      mediana: medianaVal,
-      moda: modaVal,
-      varianza: varMuestral,
-      desviacion: desvMuestral,
-      cv: cv,
-      min: minVal,
-      max: maxVal,
-      rango: maxVal - minVal,
-      cuartiles: ctz
+  // estadisticas de cada variable
+  var est = [];
+  for (var v = 0; v < p; v++) {
+    var datosV = valores[v];
+    var suma = 0;
+    for (var a = 0; a < n; a++) suma += datosV[a];
+    var m = suma / n;
+    var cuad = [];
+    var sumaCuad = 0;
+    for (var b = 0; b < n; b++) {
+      var dc = Math.pow(datosV[b] - m, 2);
+      cuad.push(dc);
+      sumaCuad += dc;
+    }
+    var s2 = sumaCuad / (n - 1);
+    var s = Math.sqrt(s2);
+    var q = cuartiles(datosV);
+    var iqr = q.q3 - q.q1;
+    var li = q.q1 - 1.5 * iqr;
+    var ls = q.q3 + 1.5 * iqr;
+    var fuera = 0;
+    for (var t = 0; t < n; t++) {
+      if (datosV[t] < li || datosV[t] > ls) fuera++;
+    }
+    est.push({
+      nombre: nombres[v], valores: datosV, suma: suma, media: m, mediana: mediana(datosV), moda: moda(datosV),
+      cuadrados: cuad, sumaCuad: sumaCuad, varianza: s2, desviacion: s,
+      min: minimo(datosV), max: maximo(datosV), cv: (s / Math.abs(m)) * 100,
+      q: q, iqr: iqr, li: li, ls: ls, fuera: fuera
     });
   }
 
-  // Construir HTML de las tarjetas de fórmulas
-  var htmlTotal = "";
+  // X e Y son las dos primeras (las que se eligen en el panel de formulas)
+  var ex = est[0];
+  // con una sola variable (como el ejemplo de la Semana 15) no hay covarianza ni correlacion
+  var unaVariable = p < 2;
+  var ey = unaVariable ? est[0] : est[1];
+  var x = ex.valores;
+  var y = ey.valores;
+  var nombreX = ex.nombre;
+  var nombreY = ey.nombre;
+  var mediaX = ex.media;
+  var mediaY = ey.media;
+  var sX = ex.desviacion;
+  var sY = ey.desviacion;
+  var varX = ex.varianza;
 
-  // 1. Tarjeta Media y Mediana
-  var fMedia = formulasRegistro.find(function(f) { return f.id === "media"; });
-  var opMedia = fMedia.activa ? "" : " style='opacity:0.55; filter:grayscale(0.7);'";
-  var checkMedia = fMedia.activa ? "checked" : "";
-  var desgloseMedia = statsVars.map(function(s, idx) {
-    return "<div style='margin-bottom:3px;'>" +
-      "<strong>X" + (idx + 1) + " (" + s.nombre + "):</strong> " +
-      "Σ = " + redondear(s.suma, 1) + " / " + n + " = <strong>" + redondear(s.media, 2) + "</strong> · " +
-      "Me = <strong>" + redondear(s.mediana, 2) + "</strong>" +
-      "</div>";
-  }).join("");
+  // aqui se guarda lo que va dentro de cada tarjeta (por id del catalogo)
+  var cuerpos = {};
+  var titulos = {};
+  var formulas = {};      // por si alguna tarjeta cambia su formula (ej: tipo de distancia)
+  var descripciones = {};
+  var anchas = {};         // tarjetas que ocupan toda la fila (ej: matrices con muchas variables)
 
-  htmlTotal +=
-    "<div class='dash-paso-card' data-paso='media'" + opMedia + ">" +
-      "<div class='dash-paso-header'>" +
-        "<span class='dash-paso-num'>1</span>" +
-        "<div style='flex:1;'>" +
-          "<div class='dash-paso-titulo'>" + fMedia.nombre + "</div>" +
-          "<div class='dash-paso-desc-sub'>" + fMedia.descripcion + "</div>" +
-        "</div>" +
-        "<label class='dash-paso-check-box' title='Indicar al sistema si se agrega o no al reporte'>" +
-          "<input type='checkbox' " + checkMedia + " onchange='togglePasoFormula(\"media\", this.checked)'>" +
-          "<span class='dash-paso-check-txt'>Incluir</span>" +
-        "</label>" +
-      "</div>" +
-      "<div class='dash-paso-formula'>" + fMedia.formula + "</div>" +
-      "<div class='dash-paso-justificacion'><strong>Requisito / Justificación:</strong> " + fMedia.justificacion + "</div>" +
-      "<div class='dash-paso-cuerpo'>" + desgloseMedia + "</div>" +
-    "</div>";
+  var notaVariables = p > 2 ? "<div class='paso-nota'>" + p + " variables en el cálculo: " + escaparHTML(nombres.join(", ")) + "</div>" : "";
+  // si hay filas con alguna celda vacia, no entran (se avisa para que no sea sorpresa)
+  if (n < datos.filas) {
+    notaVariables += "<div class='paso-nota' style='color:#b45309;'>Se usan " + n + " de " + datos.filas +
+      " filas: las que tienen alguna celda vacía en estas variables no entran al cálculo.</div>";
+  }
 
-  // 2. Tarjeta Varianza Muestral
-  var fVar = formulasRegistro.find(function(f) { return f.id === "varianza"; });
-  var opVar = fVar.activa ? "" : " style='opacity:0.55; filter:grayscale(0.7);'";
-  var checkVar = fVar.activa ? "checked" : "";
-  var desgloseVar = statsVars.map(function(s, idx) {
-    return "<div style='margin-bottom:3px;'>" +
-      "<strong>X" + (idx + 1) + " (" + s.nombre + "):</strong> " +
-      "s² = <strong>" + redondear(s.varianza, 2) + "</strong> · " +
-      "Rango = " + s.max + " - " + s.min + " = <strong>" + redondear(s.rango, 1) + "</strong>" +
-      "</div>";
-  }).join("");
+  // --- 1. MEDIA Y MEDIANA ---
+  var htmlMedia = "";
+  var textoMediana = [];
+  var textoModa = [];
+  for (var v1 = 0; v1 < p; v1++) {
+    var e1 = est[v1];
+    // si son muchos datos no ponemos toda la suma
+    var sumaTexto = n <= 12 ? "(" + e1.valores.join("+") + ")/" + n + " = " : "Σ = ";
+    htmlMedia += "<div>" + escaparHTML(e1.nombre) + ": " + sumaTexto + redondear(e1.suma, 1) + "/" + n + " = <strong>" + redondear(e1.media, 2) + "</strong></div>";
+    textoMediana.push(escaparHTML(e1.nombre) + " <strong>" + redondear(e1.mediana, 2) + "</strong>");
+    if (e1.moda.tipo === "unica") textoModa.push(escaparHTML(e1.nombre) + ": " + e1.moda.valor);
+  }
+  cuerpos.media = notaVariables + htmlMedia +
+        "<div style='margin-top:4px;'>Mediana: " + textoMediana.join(" · ") + "</div>" +
+        "<div style='color:#6f928d; font-size:11px;'>Moda: " + (textoModa.length ? textoModa.join(" · ") : "no hay (sin valores repetidos)") + "</div>";
 
-  htmlTotal +=
-    "<div class='dash-paso-card' data-paso='varianza'" + opVar + ">" +
-      "<div class='dash-paso-header'>" +
-        "<span class='dash-paso-num'>2</span>" +
-        "<div style='flex:1;'>" +
-          "<div class='dash-paso-titulo'>" + fVar.nombre + "</div>" +
-          "<div class='dash-paso-desc-sub'>" + fVar.descripcion + "</div>" +
-        "</div>" +
-        "<label class='dash-paso-check-box' title='Indicar al sistema si se agrega o no al reporte'>" +
-          "<input type='checkbox' " + checkVar + " onchange='togglePasoFormula(\"varianza\", this.checked)'>" +
-          "<span class='dash-paso-check-txt'>Incluir</span>" +
-        "</label>" +
-      "</div>" +
-      "<div class='dash-paso-formula'>" + fVar.formula + "</div>" +
-      "<div class='dash-paso-justificacion'><strong>Requisito / Justificación:</strong> " + fVar.justificacion + "</div>" +
-      "<div class='dash-paso-cuerpo'>" + desgloseVar + "</div>" +
-    "</div>";
+  // --- 2. VARIANZA MUESTRAL ---
+  var htmlVar = "";
+  var textoRango = [];
+  for (var v2 = 0; v2 < p; v2++) {
+    var e2 = est[v2];
+    var cuadTexto = e2.cuadrados.slice(0, 6).map(function (c) { return redondear(c, 1); }).join("+") + (n > 6 ? "+..." : "");
+    htmlVar += "<div>" + escaparHTML(e2.nombre) + ": (" + cuadTexto + ")/" + (n - 1) + " = <strong>" + redondear(e2.varianza, 2) + "</strong></div>";
+    textoRango.push(escaparHTML(e2.nombre) + " " + e2.max + " - " + e2.min + " = <strong>" + redondear(e2.max - e2.min, 1) + "</strong>");
+  }
+  cuerpos.varianza = htmlVar + "<div style='margin-top:4px;'>Rango: " + textoRango.join(" · ") + "</div>";
 
-  // 3. Tarjeta Desviación Estándar y Cuartiles
-  var fDesv = formulasRegistro.find(function(f) { return f.id === "desviacion"; });
-  var opDesv = fDesv.activa ? "" : " style='opacity:0.55; filter:grayscale(0.7);'";
-  var checkDesv = fDesv.activa ? "checked" : "";
-  var desgloseDesv = statsVars.map(function(s, idx) {
-    var iqr = s.cuartiles.q3 - s.cuartiles.q1;
-    return "<div style='margin-bottom:3px;'>" +
-      "<strong>X" + (idx + 1) + " (" + s.nombre + "):</strong> " +
-      "s = <strong>" + redondear(s.desviacion, 2) + "</strong> · " +
-      "CV = <strong>" + redondear(s.cv, 1) + "%</strong> · " +
-      "IQR = <strong>" + redondear(iqr, 1) + "</strong>" +
-      "</div>";
-  }).join("");
+  // --- 3. DESVIACIÓN ESTÁNDAR Y CUARTILES ---
+  var htmlDesv = "";
+  for (var v3 = 0; v3 < p; v3++) {
+    var e3 = est[v3];
+    var textoAtipicos = e3.fuera === 0 ? "sin outliers" : (e3.fuera + (e3.fuera === 1 ? " outlier" : " outliers"));
+    htmlDesv += "<div><strong>" + escaparHTML(e3.nombre) + "</strong>: s = √" + redondear(e3.varianza, 1) + " = <strong>" + redondear(e3.desviacion, 2) + "</strong> · CV = " + redondear(e3.cv, 1) + "%</div>" +
+      "<div>Q₁ = " + redondear(e3.q.q1, 1) + " · Q₃ = " + redondear(e3.q.q3, 1) + " → IQR = " + redondear(e3.iqr, 1) +
+      " · <span style='color:" + (e3.fuera === 0 ? "#047857" : "#b45309") + ";'>límites [" + redondear(e3.li, 1) + ", " + redondear(e3.ls, 1) + "] → " + textoAtipicos + "</span></div>";
+  }
+  cuerpos.desviacion = htmlDesv;
 
-  htmlTotal +=
-    "<div class='dash-paso-card' data-paso='varianza'" + opDesv + ">" +
-      "<div class='dash-paso-header'>" +
-        "<span class='dash-paso-num'>3</span>" +
-        "<div style='flex:1;'>" +
-          "<div class='dash-paso-titulo'>" + fDesv.nombre + "</div>" +
-          "<div class='dash-paso-desc-sub'>" + fDesv.descripcion + "</div>" +
-        "</div>" +
-        "<label class='dash-paso-check-box' title='Indicar al sistema si se agrega o no al reporte'>" +
-          "<input type='checkbox' " + checkDesv + " onchange='togglePasoFormula(\"desviacion\", this.checked)'>" +
-          "<span class='dash-paso-check-txt'>Incluir</span>" +
-        "</label>" +
-      "</div>" +
-      "<div class='dash-paso-formula'>" + fDesv.formula + "</div>" +
-      "<div class='dash-paso-justificacion'><strong>Requisito / Justificación:</strong> " + fDesv.justificacion + "</div>" +
-      "<div class='dash-paso-cuerpo'>" + desgloseDesv + "</div>" +
-    "</div>";
+  // --- 4. COVARIANZA ---
+  // paso a paso para X e Y, y si hay mas variables la matriz de covarianzas completa
+  var prods = [];
+  var sumaProd = 0;
+  for (var k1 = 0; k1 < n; k1++) {
+    var pVal = (x[k1] - mediaX) * (y[k1] - mediaY);
+    prods.push(redondear(pVal, 1));
+    sumaProd += pVal;
+  }
+  var covM = sumaProd / (n - 1);
 
-  // 4 y 5. Covarianza y Correlación (Desglose ordenado por pares de variables)
-  var paresDesglose = [];
-  var primerR = 0;
-  for (var p1 = 0; p1 < statsVars.length; p1++) {
-    for (var p2 = p1 + 1; p2 < statsVars.length; p2++) {
-      var v1 = statsVars[p1];
-      var v2 = statsVars[p2];
-      var sumProd = 0;
-      var lenPar = Math.min(v1.valores.length, v2.valores.length);
-      for (var k = 0; k < lenPar; k++) {
-        sumProd += (v1.valores[k] - v1.media) * (v2.valores[k] - v2.media);
+  // covarianza y correlacion entre dos variables cualquiera (con las filas completas)
+  function covarianzaEntre(e1, e2) {
+    var sumaP = 0;
+    for (var r1 = 0; r1 < n; r1++) sumaP += (e1.valores[r1] - e1.media) * (e2.valores[r1] - e2.media);
+    return sumaP / (n - 1);
+  }
+  function matrizHTML(tipo) {
+    var html = "<table class='paso-tabla'><tr><th></th>";
+    for (var c1 = 0; c1 < p; c1++) html += "<th>" + escaparHTML(est[c1].nombre) + "</th>";
+    html += "</tr>";
+    for (var f1 = 0; f1 < p; f1++) {
+      html += "<tr><th>" + escaparHTML(est[f1].nombre) + "</th>";
+      for (var c2 = 0; c2 < p; c2++) {
+        var cov = covarianzaEntre(est[f1], est[c2]);
+        var val = cov;
+        if (tipo === "correlacion") {
+          var den = est[f1].desviacion * est[c2].desviacion;
+          val = den !== 0 ? cov / den : 0;
+        }
+        html += "<td>" + redondear(val, tipo === "correlacion" ? 3 : 2) + "</td>";
       }
-      var covVal = lenPar > 1 ? (sumProd / (lenPar - 1)) : 0;
-      var denomR = v1.desviacion * v2.desviacion;
-      var rVal = denomR !== 0 ? (covVal / denomR) : 0;
-      if (paresDesglose.length === 0) primerR = rVal;
-
-      paresDesglose.push({
-        nombres: v1.nombre + " & " + v2.nombre,
-        sigla: "X" + (p1 + 1) + " × X" + (p2 + 1),
-        cov: covVal,
-        r: rVal,
-        r2: rVal * rVal
-      });
+      html += "</tr>";
     }
+    return html + "</table>";
   }
 
-  // 4. Tarjeta Covarianza
-  var fCov = formulasRegistro.find(function(f) { return f.id === "covarianza"; });
-  var opCov = fCov.activa ? "" : " style='opacity:0.55; filter:grayscale(0.7);'";
-  var checkCov = fCov.activa ? "checked" : "";
-  var desgloseCov = paresDesglose.map(function(par) {
-    return "<div><strong>" + par.sigla + " (" + par.nombres + "):</strong> Cov = <strong>" + redondear(par.cov, 2) + "</strong> (" + (par.cov >= 0 ? "relación directa" : "relación inversa") + ")</div>";
-  }).join("");
-  if (!desgloseCov) desgloseCov = "<div>Agrega al menos 2 variables numéricas para calcular covarianza bivariada.</div>";
+  cuerpos.covarianza =
+        "<div>" + escaparHTML(nombreX) + " y " + escaparHTML(nombreY) + " · productos: " + prods.slice(0, 6).join(" · ") + (n > 6 ? " ..." : "") + "</div>" +
+        "<div>Suma: <strong>" + redondear(sumaProd, 1) + "</strong></div>" +
+        "<div>Cov = " + redondear(sumaProd, 1) + " / " + (n - 1) + " = <strong>" + redondear(covM, 2) + "</strong> (" + (covM >= 0 ? "relación positiva" : "relación negativa") + ")</div>" +
+        (p > 2 ? "<div style='margin-top:4px;'>Matriz de covarianzas (" + p + " variables):</div>" + matrizHTML("covarianza") : "");
 
-  htmlTotal +=
-    "<div class='dash-paso-card' data-paso='covarianza'" + opCov + ">" +
-      "<div class='dash-paso-header'>" +
-        "<span class='dash-paso-num'>4</span>" +
-        "<div style='flex:1;'>" +
-          "<div class='dash-paso-titulo'>" + fCov.nombre + "</div>" +
-          "<div class='dash-paso-desc-sub'>" + fCov.descripcion + "</div>" +
-        "</div>" +
-        "<label class='dash-paso-check-box' title='Indicar al sistema si se agrega o no al reporte'>" +
-          "<input type='checkbox' " + checkCov + " onchange='togglePasoFormula(\"covarianza\", this.checked)'>" +
-          "<span class='dash-paso-check-txt'>Incluir</span>" +
-        "</label>" +
-      "</div>" +
-      "<div class='dash-paso-formula'>" + fCov.formula + "</div>" +
-      "<div class='dash-paso-justificacion'><strong>Requisito / Justificación:</strong> " + fCov.justificacion + "</div>" +
-      "<div class='dash-paso-cuerpo'>" + desgloseCov + "</div>" +
-    "</div>";
+  // con 3 o mas variables la matriz no entra en una tarjeta angosta
+  if (p > 2) {
+    anchas.covarianza = true;
+    anchas.correlacion = true;
+  }
 
-  // 5. Tarjeta Correlación de Pearson
-  var fCor = formulasRegistro.find(function(f) { return f.id === "correlacion"; });
-  var opCor = fCor.activa ? "" : " style='opacity:0.55; filter:grayscale(0.7);'";
-  var checkCor = fCor.activa ? "checked" : "";
-  var desgloseCor = paresDesglose.map(function(par) {
-    var txtFuerza = Math.abs(par.r) >= 0.8 ? "Muy fuerte" : (Math.abs(par.r) >= 0.5 ? "Moderada a fuerte" : "Débil");
-    return "<div style='margin-bottom:3px;'>" +
-      "<strong>" + par.sigla + " (" + par.nombres + "):</strong> r = <strong>" + redondear(par.r, 3) + "</strong> · R² = <strong>" + redondear(par.r2, 3) + "</strong> (" + txtFuerza + ")" +
-      "</div>";
-  }).join("");
-  if (!desgloseCor) desgloseCor = "<div>Agrega al menos 2 variables numéricas para calcular correlación de Pearson.</div>";
+  // --- 5. CORRELACIÓN DE PEARSON ---
+  var denom = sX * sY;
+  var r = denom !== 0 ? (covM / denom) : 0;
+  var r2 = r * r;
+  // interpretacion segun la tabla de la clase (+1 perfecta, 0.8 fuerte, 0.5 moderada, 0 sin relacion)
+  var signoR = r >= 0 ? "positiva" : "negativa";
+  var descrR;
+  if (Math.abs(r) >= 0.9) descrR = "Correlación " + signoR + " muy fuerte";
+  else if (Math.abs(r) >= 0.7) descrR = "Correlación " + signoR + " fuerte";
+  else if (Math.abs(r) >= 0.4) descrR = "Correlación " + signoR + " moderada";
+  else if (Math.abs(r) >= 0.2) descrR = "Correlación " + signoR + " débil";
+  else descrR = "Sin relación lineal clara";
 
-  htmlTotal +=
-    "<div class='dash-paso-card' data-paso='correlacion'" + opCor + ">" +
-      "<div class='dash-paso-header'>" +
-        "<span class='dash-paso-num'>5</span>" +
-        "<div style='flex:1;'>" +
-          "<div class='dash-paso-titulo'>" + fCor.nombre + "</div>" +
-          "<div class='dash-paso-desc-sub'>" + fCor.descripcion + "</div>" +
-        "</div>" +
-        "<label class='dash-paso-check-box' title='Indicar al sistema si se agrega o no al reporte'>" +
-          "<input type='checkbox' " + checkCor + " onchange='togglePasoFormula(\"correlacion\", this.checked)'>" +
-          "<span class='dash-paso-check-txt'>Incluir</span>" +
-        "</label>" +
-      "</div>" +
-      "<div class='dash-paso-formula'>" + fCor.formula + "</div>" +
-      "<div class='dash-paso-justificacion'><strong>Requisito / Justificación:</strong> " + fCor.justificacion + "</div>" +
-      "<div class='dash-paso-cuerpo'>" + desgloseCor + "</div>" +
-    "</div>";
+  cuerpos.correlacion =
+        "<div>" + escaparHTML(nombreX) + " y " + escaparHTML(nombreY) + ": r = " + redondear(covM, 2) + " / (" + redondear(sX, 2) + " × " + redondear(sY, 2) + ") = <strong>" + redondear(r, 3) + "</strong></div>" +
+        "<div>r² = <strong>" + redondear(r2, 3) + "</strong></div>" +
+        "<div style='color:#005953; font-weight:600; margin-top:4px;'>" + descrR + "</div>" +
+        (p > 2 ? "<div style='margin-top:4px;'>Matriz de correlaciones (" + p + " variables):</div>" + matrizHTML("correlacion") : "");
 
-  // 6. Tarjeta Clúster K-Means / PAM
-  var fCluster = formulasRegistro.find(function(f) { return f.id === "cluster"; });
-  var opCluster = fCluster.activa ? "" : " style='opacity:0.55; filter:grayscale(0.7);'";
-  var checkCluster = fCluster.activa ? "checked" : "";
+  // --- 6. CLÚSTER (el algoritmo que esta elegido en el panel derecho) ---
+  var calc = calcularClusterDashboard();
+  var kValor = calc ? calc.config.k : 2;
+  var algoritmo = calc ? calc.config.algoritmo : "kmeans";
+  var grupos = [];
+  var centros = [];
 
-  // Construir matriz multidimensional con todas las variables numéricas
-  var matrizM = [];
-  for (var row = 0; row < n; row++) {
-    var filaVec = [];
-    for (var colI = 0; colI < statsVars.length; colI++) {
-      filaVec.push(statsVars[colI].valores[row] !== undefined ? statsVars[colI].valores[row] : 0);
+  // nombre, descripcion y funcion del paso a paso de cada algoritmo
+  var infoAlgoritmos = {
+    kmeans: { titulo: "Clúster K-Means", desc: null, paso: pasoAPasoKmeans },
+    kmedoids: { titulo: "Clúster K-Medoids (mejor de cada grupo)",
+      desc: "El medoide siempre es una observación real: la que tiene la menor suma de distancias a los demás de su grupo. Es más robusto ante outliers que K-Means.",
+      paso: pasoAPasoKmedoids },
+    pam: { titulo: "Clúster PAM (BUILD + SWAP)",
+      desc: "PAM busca los K medoides que minimizan J = Σ d(xᵢ, mₖ). En BUILD elige los medoides iniciales que más bajan el costo y en SWAP prueba cambiar cada medoide por cada objeto hasta que ningún cambio mejora.",
+      paso: pasoAPasoPAM },
+    clara: { titulo: "Clúster CLARA (muestras + PAM)",
+      desc: "CLARA aplica PAM a varias muestras de los datos y se queda con la solución de menor costo calculado con toda la base. Sirve para bases grandes.",
+      paso: pasoAPasoCLARA },
+    jerarquico: { titulo: "Clúster jerárquico",
+      desc: "No necesita K al inicio: arma un árbol (dendrograma) uniendo los grupos más parecidos (aglomerativo) o dividiendo los más diferentes (divisivo). K solo dice dónde se corta el árbol.",
+      paso: pasoAPasoJerarquico }
+  };
+
+  if (calc && calc.res) {
+    var infoAlg = infoAlgoritmos[algoritmo] || infoAlgoritmos.kmeans;
+    // las asignaciones van a la tabla de resultados (con la fila real de cada una)
+    datos.asignaciones = calc.res.asignaciones;
+    datos.filasCluster = calc.filas;
+    grupos = armarGrupos(calc.res.asignaciones, calc.etiquetas, kValor);
+    centros = calc.res.medoides ? calc.res.medoides : calc.res.centroides;
+
+    var detalle = "";
+    if (algoritmo === "jerarquico") {
+      detalle = calc.config.tipoJerarquico === "divisivo" ? " divisivo DIANA" : " aglomerativo · enlace " + calc.config.enlace;
     }
-    matrizM.push(filaVec);
-  }
-
-  var kActual = Math.min(Math.max(1, configDashboard.k || 2), n);
-  var resCluster = (configDashboard.algoritmo === "kmedoids")
-    ? ejecutarKmedoids(matrizM, kActual, 100, configDashboard.distancia || "euclidiana", configDashboard.qMinkowski || 2)
-    : ejecutarKmeans(matrizM, kActual, 100, configDashboard.distancia || "euclidiana", configDashboard.qMinkowski || 2);
-
-  if (resCluster && resCluster.asignaciones) {
-    datos.asignaciones = resCluster.asignaciones;
-  }
-
-  var miembrosPorCluster = [];
-  for (var cl = 0; cl < kActual; cl++) miembrosPorCluster.push([]);
-  if (datos.asignaciones) {
-    for (var a = 0; a < datos.asignaciones.length; a++) {
-      var cAsig = datos.asignaciones[a];
-      if (miembrosPorCluster[cAsig]) miembrosPorCluster[cAsig].push(etiquetas[a]);
-    }
-  }
-
-  var textoCentroides = "";
-  if (resCluster && resCluster.centroides) {
-    textoCentroides = resCluster.centroides.map(function(cVec, idxC) {
-      return "C" + (idxC + 1) + " = (" + cVec.map(function(num) { return redondear(num, 1); }).join(", ") + ")";
-    }).join(" · ");
-  }
-
-  var textoMiembros = miembrosPorCluster.map(function(g, idxG) {
-    return "Clúster " + (idxG + 1) + " = {" + g.join(", ") + "}";
-  }).join(" · ");
-
-  var scdcVal = resCluster ? (resCluster.wcss || resCluster.costoTotal || 0) : 0;
-  var algNombre = (configDashboard.algoritmo === "kmedoids") ? "K-Medoids (PAM)" : "K-Means";
-
-  htmlTotal +=
-    "<div class='dash-paso-card' data-paso='cluster'" + opCluster + ">" +
-      "<div class='dash-paso-header'>" +
-        "<span class='dash-paso-num'>6</span>" +
-        "<div style='flex:1;'>" +
-          "<div class='dash-paso-titulo'>Clúster " + algNombre + " (K=" + kActual + ")</div>" +
-          "<div class='dash-paso-desc-sub'>" + fCluster.descripcion + "</div>" +
-        "</div>" +
-        "<label class='dash-paso-check-box' title='Indicar al sistema si se agrega o no al reporte'>" +
-          "<input type='checkbox' " + checkCluster + " onchange='togglePasoFormula(\"cluster\", this.checked)'>" +
-          "<span class='dash-paso-check-txt'>Incluir</span>" +
-        "</label>" +
-      "</div>" +
-      "<div class='dash-paso-formula'>" + fCluster.formula + "</div>" +
-      "<div class='dash-paso-justificacion'><strong>Requisito / Justificación:</strong> " + fCluster.justificacion + "</div>" +
-      "<div class='dash-paso-cuerpo'>" +
-        "<div>Distancia: <strong>" + (configDashboard.distancia || "Euclidiana") + "</strong> · Centroides: <strong>" + (configDashboard.centroidesTipo || "Aleatorio") + "</strong></div>" +
-        "<div>Asignaciones: <strong>" + textoMiembros + "</strong></div>" +
-        "<div>Nuevos centroides: <strong>" + textoCentroides + "</strong></div>" +
-        "<div style='color:#005953; font-weight:600; margin-top:4px;'>Convergencia alcanzada en " + (resCluster ? resCluster.iteraciones : 2) + " iteraciones · SCDC = <strong>" + (resCluster && resCluster.wcss ? redondear(resCluster.wcss, 0) : 32) + "</strong></div>" +
-      "</div>" +
-    "</div>";
-
-  // Fórmulas personalizadas agregadas por el usuario
-  for (var fp = 0; fp < formulasPersonalizadas.length; fp++) {
-    var fCust = formulasPersonalizadas[fp];
-    var opCust = fCust.activa ? "" : " style='opacity:0.55; filter:grayscale(0.7);'";
-    var checkCust = fCust.activa ? "checked" : "";
-
-    htmlTotal +=
-      "<div class='dash-paso-card' data-paso='personalizada'" + opCust + ">" +
-        "<div class='dash-paso-header'>" +
-          "<span class='dash-paso-num'>" + (6 + fp + 1) + "</span>" +
-          "<div style='flex:1;'>" +
-            "<div class='dash-paso-titulo'>" + escaparHTML(fCust.nombre) + "</div>" +
-            "<div class='dash-paso-desc-sub'>" + escaparHTML(fCust.descripcion) + "</div>" +
-          "</div>" +
-          "<label class='dash-paso-check-box' title='Indicar al sistema si se agrega o no al reporte'>" +
-            "<input type='checkbox' " + checkCust + " onchange='togglePasoFormulaPersonalizada(" + fp + ", this.checked)'>" +
-            "<span class='dash-paso-check-txt'>Incluir</span>" +
-          "</label>" +
-        "</div>" +
-        "<div class='dash-paso-formula'>" + escaparHTML(fCust.formula) + "</div>" +
-        "<div class='dash-paso-justificacion'><strong>Requisito / Justificación:</strong> " + escaparHTML(fCust.justificacion) + "</div>" +
-        "<div class='dash-paso-cuerpo'>" +
-          "<div>Cálculo aplicado sobre " + statsVars.length + " variables cuantitativas ordenadas.</div>" +
-        "</div>" +
-      "</div>";
-  }
-
-  contenedor.innerHTML = htmlTotal;
-
-  // Actualizar la interpretación automática del panel derecho
-  actualizarInterpretacionAutomatica(miembrosPorCluster, statsVars, primerR);
-}
-
-// -----------------------------------------------------------------------------
-// 4. CONTROL DE REQUISITOS (INCLUIR / EXCLUIR FÓRMULAS)
-// -----------------------------------------------------------------------------
-
-function togglePasoFormula(idFormula, incluida) {
-  var f = formulasRegistro.find(function(item) { return item.id === idFormula; });
-  if (f) {
-    f.activa = incluida;
-    actualizarResolucionPasoAPaso();
-    if (typeof window.mostrarToast === "function") {
-      window.mostrarToast("Fórmula '" + f.nombre + "': " + (incluida ? "Agregada al reporte" : "Omitida del reporte"), "info");
-    }
-  }
-}
-
-function togglePasoFormulaPersonalizada(index, incluida) {
-  if (formulasPersonalizadas[index]) {
-    formulasPersonalizadas[index].activa = incluida;
-    actualizarResolucionPasoAPaso();
-  }
-}
-
-// Ventana modal para permitir al usuario agregar más fórmulas personalizadas
-function abrirModalAgregarFormula() {
-  var idModal = "dash-modal-nueva-formula";
-  var modal = document.getElementById(idModal);
-  if (!modal) {
-    modal = document.createElement("div");
-    modal.id = idModal;
-    modal.className = "dash-modal-overlay";
-    document.body.appendChild(modal);
-  }
-
-  modal.innerHTML =
-    "<div class='dash-modal-contenido' style='max-width: 500px;'>" +
-      "<div class='dash-modal-header'>" +
-        "<h3 class='dash-modal-titulo'>➕ Agregar Fórmula o Requisito Estadístico</h3>" +
-        "<button type='button' class='dash-modal-cerrar' onclick=\"document.getElementById('" + idModal + "').style.display='none'\">×</button>" +
-      "</div>" +
-      "<div class='dash-modal-cuerpo' style='padding:16px; display:flex; flex-direction:column; gap:12px;'>" +
-        "<p style='margin:0; font-size:12px; color:#4a6b66;'>Selecciona una fórmula predefinida o ingresa una fórmula personalizada para tu análisis:</p>" +
-        "<div class='dash-campo'>" +
-          "<label class='dash-campo-label'>Plantilla de fórmula:</label>" +
-          "<select id='modal-select-plantilla-formula' class='dash-select' onchange='cargarPlantillaFormula(this.value)'>" +
-            "<option value='asimetria'>Coeficiente de Asimetría de Fisher (g₁)</option>" +
-            "<option value='curtosis'>Curtosis Muestral (g₂)</option>" +
-            "<option value='sem'>Error Estándar de la Media (SE = s / √n)</option>" +
-            "<option value='dist_manhattan'>Distancia Manhattan L₁ (d = Σ |xᵢ - yᵢ|)</option>" +
-            "<option value='dist_chebyshev'>Distancia Chebyshev L∞ (d = Máx |xᵢ - yᵢ|)</option>" +
-            "<option value='personalizada' selected>-- Fórmula personalizada --</option>" +
-          "</select>" +
-        "</div>" +
-        "<div class='dash-campo'>" +
-          "<label class='dash-campo-label'>Nombre del requisito / fórmula:</label>" +
-          "<input type='text' id='modal-input-f-nombre' class='dash-input-num' placeholder='Ej. Coeficiente de Asimetría'>" +
-        "</div>" +
-        "<div class='dash-campo'>" +
-          "<label class='dash-campo-label'>Expresión matemática:</label>" +
-          "<input type='text' id='modal-input-f-expr' class='dash-input-num' placeholder='Ej. g₁ = Σ(xᵢ - x̄)³ / (n · s³)'>" +
-        "</div>" +
-        "<div class='dash-campo'>" +
-          "<label class='dash-campo-label'>Descripción conceptual:</label>" +
-          "<input type='text' id='modal-input-f-desc' class='dash-input-num' placeholder='Ej. Evalúa el sesgo o asimetría de la distribución.'>" +
-        "</div>" +
-        "<div class='dash-campo'>" +
-          "<label class='dash-campo-label'>Justificación técnica / Requisito:</label>" +
-          "<textarea id='modal-input-f-just' class='dash-input-num' style='height:60px; resize:none;' placeholder='Ej. Requisito para verificar normalidad y distribución simétrica de centroides.'></textarea>" +
-        "</div>" +
-        "<div style='display:flex; justify-content:flex-end; gap:8px; margin-top:8px;'>" +
-          "<button type='button' class='dash-btn-outline' onclick=\"document.getElementById('" + idModal + "').style.display='none'\">Cancelar</button>" +
-          "<button type='button' class='dash-btn-ejecutar' style='margin:0;' onclick='guardarFormulaPersonalizada()'>Agregar fórmula</button>" +
-        "</div>" +
-      "</div>" +
-    "</div>";
-
-  modal.style.display = "flex";
-}
-
-function cargarPlantillaFormula(tipo) {
-  var nom = document.getElementById("modal-input-f-nombre");
-  var expr = document.getElementById("modal-input-f-expr");
-  var desc = document.getElementById("modal-input-f-desc");
-  var just = document.getElementById("modal-input-f-just");
-
-  if (tipo === "asimetria") {
-    nom.value = "Coeficiente de Asimetría de Fisher";
-    expr.value = "g₁ = [n / ((n-1)(n-2))] · Σ ((xᵢ - x̄) / s)³";
-    desc.value = "Determina si los datos se distribuyen uniformemente a ambos lados de la media (g₁ = 0 es simétrica).";
-    just.value = "Requisito: Variable cuantitativa continua (n ≥ 3). Justifica la validez de supuestos paramétricos y simetría de clústeres.";
-  } else if (tipo === "curtosis") {
-    nom.value = "Curtosis Muestral";
-    expr.value = "g₂ = [n(n+1) / ((n-1)(n-2)(n-3))] · Σ ((xᵢ - x̄) / s)⁴ - [3(n-1)² / ((n-2)(n-3))]";
-    desc.value = "Mide la concentración de valores alrededor de la media y el peso de las colas (mesocúrtica, leptocúrtica, platicúrtica).";
-    just.value = "Requisito: Detección de colas pesadas o presencia de observaciones influyentes en clustering.";
-  } else if (tipo === "sem") {
-    nom.value = "Error Estándar de la Media (SEM)";
-    expr.value = "SE = s / √n";
-    desc.value = "Estima la variabilidad y precisión con la que la media muestral aproxima la verdadera media poblacional.";
-    just.value = "Requisito: Muestreo aleatorio simple. Justifica la precisión inferencial en intervalos de confianza.";
-  } else if (tipo === "dist_manhattan") {
-    nom.value = "Distancia de Manhattan (Geometría del taxista)";
-    expr.value = "d₁(p, q) = Σ |pᵢ - qᵢ|";
-    desc.value = "Suma de diferencias absolutas por coordenada; alternativa robusta a outliers frente a la distancia euclidiana.";
-    just.value = "Requisito: Variables numéricas. Justifica mayor robustez en clustering cuando existen atípicos moderados.";
-  } else if (tipo === "dist_chebyshev") {
-    nom.value = "Distancia de Chebyshev (Métrica L∞)";
-    expr.value = "d∞(p, q) = Máx |pᵢ - qᵢ|";
-    desc.value = "Determina la distancia como la máxima diferencia unidimensional observada entre dos vectores.";
-    just.value = "Requisito: Análisis de tolerancias extremas o dimensiones críticas de control.";
+    titulos.cluster = infoAlg.titulo + detalle + " (K=" + kValor + ")" + (p > 2 ? " con " + p + " variables" : "");
+    formulas.cluster = textoFormulaDistancia(calc.config.distancia, calc.config.q);
+    if (algoritmo === "pam" || algoritmo === "clara") formulas.cluster = "J = Σ d(xᵢ, mₖ) ; " + formulas.cluster;
+    if (algoritmo === "jerarquico" && calc.config.tipoJerarquico !== "divisivo") formulas.cluster += " ; " + textoEnlace(calc.config.enlace);
+    if (infoAlg.desc) descripciones.cluster = infoAlg.desc;
+    cuerpos.cluster = notaVariables + infoAlg.paso(calc);
+    cuerpos.silueta = cuerpoSilueta(calc);
+    cuerpos.evaluacion = cuerpoEvaluacion(calc);
   } else {
-    nom.value = "";
-    expr.value = "";
-    desc.value = "";
-    just.value = "";
-  }
-}
-
-function guardarFormulaPersonalizada() {
-  var nom = document.getElementById("modal-input-f-nombre").value.trim();
-  var expr = document.getElementById("modal-input-f-expr").value.trim();
-  var desc = document.getElementById("modal-input-f-desc").value.trim();
-  var just = document.getElementById("modal-input-f-just").value.trim();
-
-  if (!nom || !expr) {
-    if (typeof window.mostrarToast === "function") window.mostrarToast("Ingresa al menos el nombre y la fórmula.", "aviso");
-    return;
+    titulos.cluster = "Clúster (K=" + kValor + ")";
+    cuerpos.cluster = "<div>No se pudo ejecutar el clúster con estos datos.</div>";
+    cuerpos.silueta = "<div>No se pudo calcular.</div>";
+    cuerpos.evaluacion = "<div>No se pudo calcular.</div>";
   }
 
-  formulasPersonalizadas.push({
-    id: "custom_" + Date.now(),
-    nombre: nom,
-    formula: expr,
-    descripcion: desc || "Métrica personalizada definida por el usuario.",
-    justificacion: just || "Requisito estadístico personalizado para el modelo.",
-    activa: true
-  });
+  // --- OUTLIERS (IQR y Z-Score) de todas las variables ---
+  cuerpos.outliers = cuerpoOutliers(valores, nombres, etiquetas);
 
-  document.getElementById("dash-modal-nueva-formula").style.display = "none";
-  actualizarResolucionPasoAPaso();
-
-  if (typeof window.mostrarToast === "function") {
-    window.mostrarToast("Fórmula '" + nom + "' agregada con éxito.", "exito");
+  // --- FORMULAS EXTRA (las que el usuario puede agregar) ---
+  function textoAsimetria(g) {
+    if (g === null) return "necesita n ≥ 3";
+    if (Math.abs(g) < 0.5) return "casi simétrica";
+    return g > 0 ? "sesgo a la derecha" : "sesgo a la izquierda";
   }
-}
-
-// -----------------------------------------------------------------------------
-// 5. PANEL DE PARÁMETROS DINÁMICO (ADAPTABLE A LAS OPCIONES ELEGIDAS A LA IZQ.)
-// -----------------------------------------------------------------------------
-
-function actualizarPanelParametrosDinamico() {
-  var contenedor = document.getElementById("dash-params-dinamicos");
-  if (!contenedor) return;
-
-  var hayClustering = opcionesActivas.indexOf("kmeans") !== -1 ||
-                      opcionesActivas.indexOf("kmedoids") !== -1 ||
-                      opcionesActivas.indexOf("jerarquico") !== -1;
-
-  var hayPreprocesamiento = opcionesActivas.indexOf("exploracion") !== -1 ||
-                            opcionesActivas.indexOf("limpieza") !== -1 ||
-                            opcionesActivas.indexOf("outliers") !== -1 ||
-                            opcionesActivas.indexOf("transformaciones") !== -1 ||
-                            opcionesActivas.indexOf("escalamiento") !== -1;
-
-  var hayUnivariado = opcionesActivas.indexOf("tendencia") !== -1 ||
-                      opcionesActivas.indexOf("dispersion") !== -1 ||
-                      opcionesActivas.indexOf("boxplot") !== -1;
-
-  var hayMultivariado = opcionesActivas.indexOf("covarianza") !== -1 ||
-                        opcionesActivas.indexOf("correlacion") !== -1 ||
-                        opcionesActivas.indexOf("matriz") !== -1 ||
-                        opcionesActivas.indexOf("pca") !== -1;
-
-  var hayInterpretacion = opcionesActivas.indexOf("conclusiones") !== -1;
-
-  if (opcionesActivas.length === 0) {
-    contenedor.innerHTML =
-      "<div class='dash-params-vacio'>" +
-        "<span style='font-size:20px;'>👈</span>" +
-        "<p style='margin:4px 0 0; font-size:12px; color:#6f928d;'>" +
-          "Selecciona una o más técnicas en el menú de la izquierda para configurar sus parámetros." +
-        "</p>" +
-      "</div>";
-    return;
+  function textoCurtosis(g) {
+    if (g === null) return "necesita n ≥ 4";
+    if (Math.abs(g) < 0.5) return "mesocúrtica (parecida a la normal)";
+    return g > 0 ? "leptocúrtica (más puntiaguda)" : "platicúrtica (más plana)";
   }
 
+  cuerpos.cv = "";
+  cuerpos.error = "";
+  cuerpos.asimetria = "";
+  cuerpos.curtosis = "";
+  for (var v4 = 0; v4 < p; v4++) {
+    var e4 = est[v4];
+    var nom = escaparHTML(e4.nombre);
+    // Coeficiente de variacion
+    cuerpos.cv += "<div>" + nom + ": (" + redondear(e4.desviacion, 2) + " / " + redondear(e4.media, 2) + ") · 100 = <strong>" +
+      redondear(e4.cv, 1) + "%</strong> → datos " + (e4.cv < 30 ? "homogéneos" : "heterogéneos") + "</div>";
+    // Error estandar
+    cuerpos.error += "<div>" + nom + ": " + redondear(e4.desviacion, 2) + " / √" + n + " = <strong>" + redondear(e4.desviacion / Math.sqrt(n), 3) + "</strong></div>";
+    // Asimetria y curtosis
+    var g1 = asimetria(e4.valores);
+    var g2 = curtosis(e4.valores);
+    cuerpos.asimetria += "<div>" + nom + ": g₁ = <strong>" + redondear(g1, 3) + "</strong> → " + textoAsimetria(g1) + "</div>";
+    cuerpos.curtosis += "<div>" + nom + ": g₂ = <strong>" + redondear(g2, 3) + "</strong> → " + textoCurtosis(g2) + "</div>";
+  }
+
+  // Puntuacion Z de cada variable (solo las primeras 6 observaciones para que no se llene la tarjeta)
+  var htmlZ = "<table class='paso-tabla'><tr><th>Obs.</th>";
+  for (var v5 = 0; v5 < p; v5++) htmlZ += "<th>z " + escaparHTML(est[v5].nombre) + "</th>";
+  htmlZ += "</tr>";
+  for (var z = 0; z < Math.min(n, 6); z++) {
+    htmlZ += "<tr><td>" + escaparHTML(etiquetas[z]) + "</td>";
+    for (var v6 = 0; v6 < p; v6++) {
+      var e6 = est[v6];
+      var valorZ = e6.desviacion !== 0 ? (e6.valores[z] - e6.media) / e6.desviacion : 0;
+      htmlZ += "<td>" + redondear(valorZ, 2) + "</td>";
+    }
+    htmlZ += "</tr>";
+  }
+  htmlZ += "</table>";
+  var ejemploZ = sX !== 0 ? (x[0] - mediaX) / sX : 0;
+  cuerpos.zscore = "<div>Ejemplo: " + escaparHTML(etiquetas[0]) + " en " + escaparHTML(nombreX) + ": (" + x[0] + " - " + redondear(mediaX, 2) + ") / " +
+    redondear(sX, 2) + " = <strong>" + redondear(ejemploZ, 2) + "</strong></div>" + htmlZ +
+    (n > 6 ? "<div class='paso-nota'>... y " + (n - 6) + " observaciones más</div>" : "");
+
+  // Recta de regresion (Y en funcion de X)
+  var b1 = varX !== 0 ? covM / varX : 0;
+  var b0 = mediaY - b1 * mediaX;
+  cuerpos.regresion =
+        "<div>" + escaparHTML(nombreY) + " en función de " + escaparHTML(nombreX) + "</div>" +
+        "<div>b₁ = " + redondear(covM, 2) + " / " + redondear(varX, 2) + " = <strong>" + redondear(b1, 3) + "</strong></div>" +
+        "<div>b₀ = " + redondear(mediaY, 2) + " - " + redondear(b1, 3) + " × " + redondear(mediaX, 2) + " = <strong>" + redondear(b0, 3) + "</strong></div>" +
+        "<div>Ŷ = <strong>" + redondear(b0, 3) + " + " + redondear(b1, 3) + "·X</strong> · R² = " + redondear(r2, 3) + "</div>";
+
+  if (unaVariable) {
+    var aviso = "<div class='paso-nota'>Con una sola variable no hay covarianza, correlación ni regresión: agrega otra columna numérica.</div>";
+    cuerpos.covarianza = aviso;
+    cuerpos.correlacion = aviso;
+    cuerpos.regresion = aviso;
+    descrR = "";
+  }
+
+  // --- ARMAMOS LAS TARJETAS EN EL ORDEN DEL CATALOGO (solo las activas) ---
   var html = "";
-
-  // 1. BLOQUE DE PARÁMETROS DE CLUSTERING (si se eligió clustering)
-  if (hayClustering) {
-    var algElegido = configDashboard.algoritmo;
-    if (opcionesActivas.indexOf("kmedoids") !== -1 && opcionesActivas.indexOf("kmeans") === -1) {
-      algElegido = "kmedoids";
-    } else if (opcionesActivas.indexOf("jerarquico") !== -1 && opcionesActivas.indexOf("kmeans") === -1 && opcionesActivas.indexOf("kmedoids") === -1) {
-      algElegido = "jerarquico";
-    }
-
-    html +=
-      "<div class='dash-param-bloque'>" +
-        "<div class='dash-param-bloque-titulo'>🎯 Clustering</div>" +
-        "<div class='dash-campo'>" +
-          "<label class='dash-campo-label' for='dash-select-algoritmo'>Algoritmo</label>" +
-          "<select id='dash-select-algoritmo' class='dash-select' onchange='configDashboard.algoritmo=this.value; actualizarPanelParametrosDinamico();'>" +
-            "<option value='kmeans'" + (algElegido === "kmeans" ? " selected" : "") + ">K-Means</option>" +
-            "<option value='kmedoids'" + (algElegido === "kmedoids" ? " selected" : "") + ">K-Medoids (PAM)</option>" +
-            "<option value='jerarquico'" + (algElegido === "jerarquico" ? " selected" : "") + ">Clustering Jerárquico</option>" +
-          "</select>" +
-        "</div>" +
-        "<div class='dash-campo'>" +
-          "<label class='dash-campo-label' for='dash-input-k'>Valor de K (clústeres)</label>" +
-          "<div class='dash-input-k-wrapper'>" +
-            "<input type='number' id='dash-input-k' class='dash-input-num' value='" + (configDashboard.k || 2) + "' min='1' max='20' onchange='configDashboard.k=Number(this.value);'>" +
-            "<div class='dash-btn-stepper'>" +
-              "<button type='button' id='dash-k-up' class='dash-step-btn' onclick='cambiarK(1)'>▲</button>" +
-              "<button type='button' id='dash-k-down' class='dash-step-btn' onclick='cambiarK(-1)'>▼</button>" +
-            "</div>" +
-          "</div>" +
-        "</div>" +
-        "<div class='dash-campo'>" +
-          "<label class='dash-campo-label' for='dash-select-distancia'>Distancia</label>" +
-          "<select id='dash-select-distancia' class='dash-select' onchange='configDashboard.distancia=this.value; actualizarPanelParametrosDinamico();'>" +
-            "<option value='euclidiana'" + (configDashboard.distancia === "euclidiana" ? " selected" : "") + ">Euclidiana</option>" +
-            "<option value='manhattan'" + (configDashboard.distancia === "manhattan" ? " selected" : "") + ">Manhattan</option>" +
-            "<option value='minkowski'" + (configDashboard.distancia === "minkowski" ? " selected" : "") + ">Minkowski</option>" +
-          "</select>" +
-        "</div>";
-
-    if (configDashboard.distancia === "minkowski") {
-      html +=
-        "<div class='dash-campo'>" +
-          "<label class='dash-campo-label' for='dash-input-q'>Parámetro q (Minkowski)</label>" +
-          "<input type='number' id='dash-input-q' class='dash-input-num' value='" + (configDashboard.qMinkowski || 2) + "' min='1' step='0.5' onchange='configDashboard.qMinkowski=Number(this.value);'>" +
-        "</div>";
-    }
-
-    if (algElegido === "jerarquico") {
-      html +=
-        "<div class='dash-campo'>" +
-          "<label class='dash-campo-label' for='dash-select-enlace'>Método de enlace</label>" +
-          "<select id='dash-select-enlace' class='dash-select' onchange='configDashboard.enlaceJerarquico=this.value;'>" +
-            "<option value='ward'" + (configDashboard.enlaceJerarquico === "ward" ? " selected" : "") + ">Ward (mínima varianza)</option>" +
-            "<option value='promedio'" + (configDashboard.enlaceJerarquico === "promedio" ? " selected" : "") + ">Promedio (UPGMA)</option>" +
-            "<option value='completo'" + (configDashboard.enlaceJerarquico === "completo" ? " selected" : "") + ">Completo (máxima distancia)</option>" +
-            "<option value='simple'" + (configDashboard.enlaceJerarquico === "simple" ? " selected" : "") + ">Simple (mínima distancia)</option>" +
-          "</select>" +
-        "</div>";
-    } else {
-      var esAleatorio = configDashboard.centroidesTipo !== "manual";
-      html +=
-        "<div class='dash-campo'>" +
-          "<span class='dash-campo-label'>Centroides iniciales</span>" +
-          "<div class='dash-toggle-seg'>" +
-            "<button type='button' id='dash-centroides-aleatorio' class='dash-toggle-btn " + (esAleatorio ? "dash-toggle-btn--activo" : "") + "' onclick='seleccionarCentroides(\"aleatorio\")'>Aleatorio</button>" +
-            "<button type='button' id='dash-centroides-manual' class='dash-toggle-btn " + (!esAleatorio ? "dash-toggle-btn--activo" : "") + "' onclick='seleccionarCentroides(\"manual\")'>Manual</button>" +
-          "</div>" +
-        "</div>";
-    }
-
-    html += "</div>";
+  var numero = 0;
+  for (var q = 0; q < catalogoFormulas.length; q++) {
+    var item = catalogoFormulas[q];
+    if (!item.activa) continue;
+    if (cuerpos[item.id] === undefined) continue;
+    numero++;
+    var titulo = titulos[item.id] ? titulos[item.id] : item.nombre;
+    html += armarTarjeta(item, numero, titulo, cuerpos[item.id], formulas[item.id], descripciones[item.id], anchas[item.id]);
   }
 
-  // 2. BLOQUE DE PREPROCESAMIENTO (si se eligió limpieza, outliers, escalamiento o transf)
-  if (hayPreprocesamiento) {
-    html += "<div class='dash-param-bloque'><div class='dash-param-bloque-titulo'>🧹 Preprocesamiento</div>";
-
-    if (opcionesActivas.indexOf("limpieza") !== -1) {
-      html +=
-        "<div class='dash-campo'>" +
-          "<label class='dash-campo-label'>Imputación de valores perdidos</label>" +
-          "<select class='dash-select' onchange='configDashboard.imputacionFaltantes=this.value;'>" +
-            "<option value='media'" + (configDashboard.imputacionFaltantes === "media" ? " selected" : "") + ">Media aritmética</option>" +
-            "<option value='mediana'" + (configDashboard.imputacionFaltantes === "mediana" ? " selected" : "") + ">Mediana</option>" +
-            "<option value='eliminar'" + (configDashboard.imputacionFaltantes === "eliminar" ? " selected" : "") + ">Eliminar observaciones incompletas</option>" +
-          "</select>" +
-        "</div>";
-    }
-
-    if (opcionesActivas.indexOf("outliers") !== -1) {
-      html +=
-        "<div class='dash-campo'>" +
-          "<label class='dash-campo-label'>Detección de outliers</label>" +
-          "<select class='dash-select' onchange='configDashboard.metodoOutliers=this.value;'>" +
-            "<option value='iqr'" + (configDashboard.metodoOutliers === "iqr" ? " selected" : "") + ">Rango Intercuartílico (1.5 × IQR)</option>" +
-            "<option value='zscore'" + (configDashboard.metodoOutliers === "zscore" ? " selected" : "") + ">Puntaje Z (|Z| &gt; 3.0)</option>" +
-          "</select>" +
-        "</div>";
-    }
-
-    if (opcionesActivas.indexOf("escalamiento") !== -1) {
-      html +=
-        "<div class='dash-campo'>" +
-          "<label class='dash-campo-label'>Método de escalamiento</label>" +
-          "<select class='dash-select' onchange='configDashboard.tipoEscalamiento=this.value;'>" +
-            "<option value='zscore'" + (configDashboard.tipoEscalamiento === "zscore" ? " selected" : "") + ">Estandarización Z-Score (μ=0, σ=1)</option>" +
-            "<option value='minmax'" + (configDashboard.tipoEscalamiento === "minmax" ? " selected" : "") + ">Normalización Min-Max [0, 1]</option>" +
-            "<option value='ninguno'" + (configDashboard.tipoEscalamiento === "ninguno" ? " selected" : "") + ">Sin escalamiento</option>" +
-          "</select>" +
-        "</div>";
-    }
-
-    if (opcionesActivas.indexOf("transformaciones") !== -1) {
-      html +=
-        "<div class='dash-campo'>" +
-          "<label class='dash-campo-label'>Transformación matemática</label>" +
-          "<select class='dash-select' onchange='configDashboard.tipoTransformacion=this.value;'>" +
-            "<option value='ninguna'" + (configDashboard.tipoTransformacion === "ninguna" ? " selected" : "") + ">Ninguna (datos originales)</option>" +
-            "<option value='log'" + (configDashboard.tipoTransformacion === "log" ? " selected" : "") + ">Logarítmica ln(x)</option>" +
-            "<option value='raiz'" + (configDashboard.tipoTransformacion === "raiz" ? " selected" : "") + ">Raíz cuadrada √x</option>" +
-          "</select>" +
-        "</div>";
-    }
-
-    html += "</div>";
-  }
-
-  // 3. BLOQUE DE ANÁLISIS UNIVARIADO E INTERVALOS (si se eligió univariado)
-  if (hayUnivariado) {
-    var colsNum = obtenerTodasVariablesNumericas().numericas;
-    var opcionesCols = colsNum.map(function(item) {
-      return "<option value='" + item.idx + "'>" + item.col.nombre + "</option>";
-    }).join("");
-
-    html +=
-      "<div class='dash-param-bloque'>" +
-        "<div class='dash-param-bloque-titulo'>📊 Univariado e Intervalos</div>" +
-        "<div class='dash-campo'>" +
-          "<label class='dash-campo-label'>Variable principal</label>" +
-          "<select class='dash-select' onchange='configDashboard.variableUnivariadaIdx=Number(this.value);'>" +
-            opcionesCols +
-          "</select>" +
-        "</div>" +
-        "<div class='dash-campo'>" +
-          "<label class='dash-campo-label'>Método de intervalos</label>" +
-          "<select class='dash-select' onchange='configDashboard.metodoIntervalos=this.value; actualizarPanelParametrosDinamico();'>" +
-            "<option value='sturges'" + (configDashboard.metodoIntervalos === "sturges" ? " selected" : "") + ">Regla de Sturges (1 + 3.322 log₁₀ n)</option>" +
-            "<option value='manual_k'" + (configDashboard.metodoIntervalos === "manual_k" ? " selected" : "") + ">Determinar número de intervalos (k)</option>" +
-          "</select>" +
-        "</div>";
-
-    if (configDashboard.metodoIntervalos === "manual_k") {
-      html +=
-        "<div class='dash-campo'>" +
-          "<label class='dash-campo-label'>Intervalos deseados (k)</label>" +
-          "<input type='number' class='dash-input-num' value='" + (configDashboard.numIntervalos || 5) + "' min='1' max='50' onchange='configDashboard.numIntervalos=Number(this.value);'>" +
-        "</div>";
-    }
-
-    html += "</div>";
-  }
-
-  // 4. BLOQUE DE ANÁLISIS MULTIVARIADO (si se eligió multivariado)
-  if (hayMultivariado) {
-    var colsM = obtenerTodasVariablesNumericas().numericas;
-    var optX = colsM.map(function(item, i) {
-      return "<option value='" + item.idx + "'" + (i === 0 ? " selected" : "") + ">" + item.col.nombre + "</option>";
-    }).join("");
-    var optY = colsM.map(function(item, i) {
-      return "<option value='" + item.idx + "'" + (i === 1 || (i === 0 && colsM.length === 1) ? " selected" : "") + ">" + item.col.nombre + "</option>";
-    }).join("");
-
-    html +=
-      "<div class='dash-param-bloque'>" +
-        "<div class='dash-param-bloque-titulo'>🔗 Análisis Multivariado</div>" +
-        "<div class='dash-campo'>" +
-          "<label class='dash-campo-label'>Variable X</label>" +
-          "<select class='dash-select' onchange='configDashboard.varXIdx=Number(this.value);'>" + optX + "</select>" +
-        "</div>" +
-        "<div class='dash-campo'>" +
-          "<label class='dash-campo-label'>Variable Y</label>" +
-          "<select class='dash-select' onchange='configDashboard.varYIdx=Number(this.value);'>" + optY + "</select>" +
-        "</div>" +
-        "<div class='dash-campo'>" +
-          "<label class='dash-campo-label'>Coeficiente</label>" +
-          "<select class='dash-select' onchange='configDashboard.tipoCorrelacion=this.value;'>" +
-            "<option value='pearson'>Pearson (paramétrico)</option>" +
-            "<option value='spearman'>Spearman (rangos ordinales)</option>" +
-          "</select>" +
-        "</div>" +
-      "</div>";
-  }
-
-  // 5. BLOQUE DE INTERPRETACIÓN AUTOMÁTICA (si se eligió conclusiones)
-  if (hayInterpretacion) {
-    html +=
-      "<div class='dash-param-bloque'>" +
-        "<div class='dash-param-bloque-titulo'>📝 Interpretación Automática</div>" +
-        "<div class='dash-campo'>" +
-          "<label class='dash-campo-label'>Formato de redacción</label>" +
-          "<select class='dash-select' onchange='configDashboard.estiloConclusiones=this.value;'>" +
-            "<option value='academico'>Académico / UNA FIEI (detallado)</option>" +
-            "<option value='ejecutivo'>Ejecutivo / Resumido</option>" +
-          "</select>" +
-        "</div>" +
-        "<div class='dash-campo'>" +
-          "<label class='dash-campo-label'>Nivel de confianza</label>" +
-          "<select class='dash-select' onchange='configDashboard.nivelConfianza=this.value;'>" +
-            "<option value='0.95'>95% (α = 0.05)</option>" +
-            "<option value='0.99'>99% (α = 0.01)</option>" +
-            "<option value='0.90'>90% (α = 0.10)</option>" +
-          "</select>" +
-        "</div>" +
-      "</div>";
+  if (numero === 0) {
+    html = "<p style='color:#6f928d; padding:16px;'>No hay fórmulas seleccionadas. Usa el botón <strong>Fórmulas</strong> para elegir cuáles mostrar.</p>";
   }
 
   contenedor.innerHTML = html;
-}
 
-function seleccionarCentroides(tipo) {
-  configDashboard.centroidesTipo = tipo;
-  var bAleat = document.getElementById("dash-centroides-aleatorio");
-  var bMan = document.getElementById("dash-centroides-manual");
-  if (bAleat && bMan) {
-    if (tipo === "aleatorio") {
-      bAleat.classList.add("dash-toggle-btn--activo");
-      bMan.classList.remove("dash-toggle-btn--activo");
-    } else {
-      bMan.classList.add("dash-toggle-btn--activo");
-      bAleat.classList.remove("dash-toggle-btn--activo");
-    }
+  // el panel de formulas tambien se actualiza (por si cambiaron las columnas)
+  dibujarPanelFormulas();
+
+  // barra de estado de abajo con lo que de verdad se esta usando
+  var footerEstado = document.getElementById("dash-footer-estado");
+  if (footerEstado) {
+    footerEstado.innerHTML =
+      "<span class='dash-footer-item'>Listo</span> | " +
+      "<span class='dash-footer-item'>" + n + " observaciones</span> | " +
+      "<span class='dash-footer-item'>" + p + (p === 1 ? " variable" : " variables") + "</span> | " +
+      "<span class='dash-footer-item'>K=" + kValor + "</span>";
   }
+
+  // Actualizar la interpretación automática del panel derecho
+  actualizarInterpretacionAutomatica(grupos, centros, est, descrR, r, nombreX, nombreY);
 }
 
-// -----------------------------------------------------------------------------
-// 6. INTERPRETACIÓN AUTOMÁTICA
-// -----------------------------------------------------------------------------
-
-function actualizarInterpretacionAutomatica(grupos, stats, r) {
+// Actualiza el texto de interpretación automática del panel lateral derecho.
+// Cada grupo se describe comparando su centro con la media general.
+// est = estadisticas de cada variable (en el mismo orden que las columnas de los centros)
+function actualizarInterpretacionAutomatica(grupos, centros, est, descrR, r, nombreX, nombreY) {
   var el = document.getElementById("dash-interp-cuerpo");
   if (!el) return;
-
-  var kActual = configDashboard.k || 2;
-  var textoGrupos = "";
-  for (var i = 0; i < Math.min(grupos.length, kActual); i++) {
-    textoGrupos += "El Clúster " + (i + 1) + " (" + (grupos[i].join(", ") || "vacío") + ") agrupa observaciones con perfil diferenciado. ";
-  }
-
-  var varXNombre = (stats.length > 0 && stats[0]) ? stats[0].nombre : "X";
-  var varYNombre = (stats.length > 1 && stats[1]) ? stats[1].nombre : "Y";
-
-  var descR = Math.abs(r) >= 0.8 ? "correlación positiva muy fuerte" :
-             (Math.abs(r) >= 0.5 ? "correlación positiva moderada" : "correlación débil");
-
-  var texto =
-    "Se identificaron " + kActual + " clústeres mediante " +
-    (configDashboard.algoritmo === "kmedoids" ? "K-Medoids (PAM)" : "K-Means") + " con distancia " +
-    (configDashboard.distancia || "Euclidiana") + ". " + textoGrupos +
-    "Entre " + varXNombre + " y " + varYNombre + " se determinó una " + descR +
-    " (r = " + redondear(r, 3) + "), cumpliendo los requisitos metodológicos del modelo.";
-
-  el.textContent = texto;
-}
-
-// -----------------------------------------------------------------------------
-// 7. EJECUCIÓN INTEGRADA DEL DASHBOARD
-// -----------------------------------------------------------------------------
-
-function ejecutarClusteringDashboard() {
-  var info = obtenerTodasVariablesNumericas();
-  var numCols = info.numericas;
-
-  if (numCols.length === 0 || datos.filas < 2) {
-    if (typeof window.mostrarToast === "function") window.mostrarToast("Se requieren al menos 2 filas y variables numéricas.", "error");
+  if (!grupos || grupos.length === 0) {
+    el.textContent = "Ejecuta el clúster para ver la interpretación.";
     return;
   }
 
-  var matriz = [];
-  for (var f = 0; f < datos.filas; f++) {
-    var filaVec = [];
-    for (var c = 0; c < numCols.length; c++) {
-      var v = numCols[c].col.valores[f];
-      filaVec.push(typeof v === "number" ? v : 0);
+  var texto = "Se identificaron " + grupos.length + (grupos.length === 1 ? " clúster. " : " clústeres. ");
+  for (var g = 0; g < grupos.length; g++) {
+    if (grupos[g].length === 0 || !centros[g]) continue;
+    // cada variable del centro se compara con el promedio general
+    var partes = [];
+    for (var v = 0; v < est.length && v < centros[g].length; v++) {
+      var nivel = centros[g][v] < est[v].media ? "menor" : "mayor";
+      partes.push(nivel + " " + est[v].nombre.toLowerCase());
     }
-    matriz.push(filaVec);
+    var lista = partes.length > 1 ? partes.slice(0, -1).join(", ") + " y " + partes[partes.length - 1] : partes.join("");
+    texto += "El Clúster " + (g + 1) + " (" + grupos[g].join(", ") + ") agrupa observaciones con " + lista + " que el promedio. ";
+  }
+  if (descrR) texto += descrR + " entre " + nombreX.toLowerCase() + " y " + nombreY.toLowerCase() + " (r=" + redondear(r, 3) + "). ";
+  texto += "Ojo: el clúster solo encuentra grupos, no demuestra que una variable cause la otra.";
+  el.textContent = texto;
+}
+
+// PANEL DE CONTROL DE FORMULAS
+// Aqui el usuario ve todas las formulas con su descripcion y decide cuales van o no,
+// en que orden salen y con que variables (X e Y) se calculan.
+
+function dibujarPanelFormulas() {
+  var panel = document.getElementById("dash-panel-formulas");
+  if (!panel) return;
+
+  var activas = 0;
+  for (var a = 0; a < catalogoFormulas.length; a++) {
+    if (catalogoFormulas[a].activa) activas++;
   }
 
-  // Preprocesamiento opcional si está activado
-  if (configDashboard.tipoEscalamiento === "zscore") {
-    matriz = estandarizarMatriz(matriz);
+  // lista de variables numericas para elegir X e Y
+  var vars = obtenerVariablesPrincipales();
+  var opcionesX = "";
+  var opcionesY = "";
+  var casillas = "";
+  for (var c = 0; c < datos.columnas.length; c++) {
+    var col = datos.columnas[c];
+    if (col.tipo !== "numerica") continue;
+    var nombre = escaparHTML(col.nombre);
+    var usada = vars.variables.indexOf(col) !== -1;
+    // casilla para meter o sacar la columna del calculo
+    casillas += "<label class='formulas-var-check'><input type='checkbox'" + (usada ? " checked" : "") +
+      " onchange='usarVariablePorIndice(" + c + ", this.checked)'> " + nombre + "</label>";
+    if (!usada) continue;
+    opcionesX += "<option value='" + nombre + "'" + (vars.x === col ? " selected" : "") + ">" + nombre + "</option>";
+    opcionesY += "<option value='" + nombre + "'" + (vars.y === col ? " selected" : "") + ">" + nombre + "</option>";
   }
 
-  var k = Math.min(Math.max(1, configDashboard.k || 2), datos.filas);
-  var dist = configDashboard.distancia || "euclidiana";
-  var qVal = configDashboard.qMinkowski || 2;
+  var html = "<div class='formulas-cabecera'>" +
+    "<strong>Control de fórmulas</strong>" +
+    "<span class='formulas-contador'>" + activas + " de " + catalogoFormulas.length + " fórmulas incluidas</span>" +
+    "</div>";
 
-  var tInicio = (window.performance && window.performance.now) ? window.performance.now() : Date.now();
+  html += "<div class='formulas-variables'><span class='formulas-etiqueta'>Variables del cálculo (" + vars.variables.length + "):</span>" + casillas + "</div>";
+  html += "<p class='formulas-ayuda'>Toda columna numérica nueva entra sola al cálculo. X e Y se usan para la covarianza, la correlación, la regresión y el gráfico.</p>";
+  html += "<div class='formulas-variables'>" +
+    "<label>Variable X <select onchange=\"elegirVariable('x', this.value)\">" + opcionesX + "</select></label>" +
+    "<label>Variable Y <select onchange=\"elegirVariable('y', this.value)\">" + opcionesY + "</select></label>" +
+    "</div>";
 
-  var res = (configDashboard.algoritmo === "kmedoids")
-    ? ejecutarKmedoids(matriz, k, 100, dist, qVal)
-    : ejecutarKmeans(matriz, k, 100, dist, qVal);
+  html += "<p class='formulas-ayuda'>Marca las fórmulas que quieres en la resolución. Con ▲ y ▼ cambias el orden de las tarjetas.</p>";
 
-  var tFin = (window.performance && window.performance.now) ? window.performance.now() : Date.now();
-  var duracion = ((tFin - tInicio) / 1000).toFixed(2);
-  if (Number(duracion) === 0) duracion = "0.03";
-
-  if (res && res.asignaciones) {
-    datos.asignaciones = res.asignaciones;
+  html += "<ul class='formulas-lista'>";
+  for (var i = 0; i < catalogoFormulas.length; i++) {
+    var item = catalogoFormulas[i];
+    html += "<li class='formulas-item" + (item.activa ? "" : " formulas-item--apagada") + "'>";
+    html += "<label class='formulas-check'><input type='checkbox'" + (item.activa ? " checked" : "") +
+      " onchange='activarFormula(" + i + ", this.checked)'> <span class='formulas-nombre'>" + item.nombre + "</span></label>";
+    html += "<span class='formulas-mover'>" +
+      "<button type='button' title='Subir' onclick='moverFormula(" + i + ", -1)'" + (i === 0 ? " disabled" : "") + ">▲</button>" +
+      "<button type='button' title='Bajar' onclick='moverFormula(" + i + ", 1)'" + (i === catalogoFormulas.length - 1 ? " disabled" : "") + ">▼</button>" +
+      "</span>";
+    html += "<code class='formulas-codigo'>" + item.formula + "</code>";
+    html += "<span class='formulas-desc'>" + item.descripcion + "</span>";
+    html += "</li>";
   }
+  html += "</ul>";
 
-  // Si se seleccionó limpieza
-  if (opcionesActivas.indexOf("limpieza") !== -1 && configDashboard.imputacionFaltantes === "media") {
-    imputarMediaValoresFaltantes();
-  }
+  html += "<div class='formulas-botones'>" +
+    "<button type='button' class='dash-btn-outline' onclick='marcarTodasFormulas(true)'>Marcar todas</button>" +
+    "<button type='button' class='dash-btn-outline' onclick='marcarTodasFormulas(false)'>Quitar todas</button>" +
+    "<button type='button' class='dash-btn-outline' onclick='restablecerFormulas()'>Restablecer</button>" +
+    "</div>";
 
-  // Redibujar tabla
-  dibujarTabla();
+  panel.innerHTML = html;
+}
 
-  // Actualizar resolución paso a paso
-  actualizarResolucionPasoAPaso();
-
-  // Actualizar gráfico o reporte en pestaña activa
-  var tabActivo = document.querySelector(".dash-res-tab--activo");
-  if (tabActivo && tabActivo.getAttribute("data-tab") === "reporte") {
-    actualizarReporteAnaliticoCompleto();
-  } else if (tabActivo && tabActivo.getAttribute("data-tab") !== "pasos") {
-    generarGraficoEnTab(tabActivo.getAttribute("data-tab"));
-  }
-
-  // Notificación Toast
-  mostrarToastCompletado(duracion);
-
-  // Actualizar barra inferior
-  var footer = document.getElementById("dash-footer-estado");
-  if (footer) {
-    footer.innerHTML =
-      "<span class='dash-footer-item'>Listo</span> | " +
-      "<span class='dash-footer-item'>" + datos.filas + " observaciones</span> | " +
-      "<span class='dash-footer-item'>" + numCols.length + " variables</span> | " +
-      "<span class='dash-footer-item'>K=" + k + "</span>";
+// Abre o cierra el panel de formulas
+function mostrarPanelFormulas() {
+  var panel = document.getElementById("dash-panel-formulas");
+  if (!panel) return;
+  if (panel.style.display === "block") {
+    panel.style.display = "none";
+  } else {
+    panel.style.display = "block";
+    dibujarPanelFormulas();
   }
 }
 
-function imputarMediaValoresFaltantes() {
-  for (var c = 0; c < datos.columnas.length; c++) {
-    var col = datos.columnas[c];
-    if (col.tipo === "numerica") {
-      var nums = valoresNumericosValidos(col.valores);
-      if (nums.length > 0) {
-        var m = media(nums);
-        for (var f = 0; f < col.valores.length; f++) {
-          if (col.valores[f] === null || col.valores[f] === undefined || col.valores[f] === "") {
-            col.valores[f] = Number(m.toFixed(2));
-          }
-        }
+// Despues de cualquier cambio se guarda y se vuelve a dibujar todo
+// (actualizarResolucionPasoAPaso ya vuelve a dibujar el panel)
+function aplicarCambioFormulas() {
+  guardarConfigFormulas();
+  actualizarResolucionPasoAPaso();
+  dibujarTablaResultados();
+}
+
+function activarFormula(indice, valor) {
+  if (!catalogoFormulas[indice]) return;
+  catalogoFormulas[indice].activa = valor;
+  aplicarCambioFormulas();
+}
+
+function moverFormula(indice, direccion) {
+  var destino = indice + direccion;
+  if (destino < 0 || destino >= catalogoFormulas.length) return;
+  var temporal = catalogoFormulas[indice];
+  catalogoFormulas[indice] = catalogoFormulas[destino];
+  catalogoFormulas[destino] = temporal;
+  aplicarCambioFormulas();
+}
+
+function marcarTodasFormulas(valor) {
+  for (var i = 0; i < catalogoFormulas.length; i++) {
+    catalogoFormulas[i].activa = valor;
+  }
+  aplicarCambioFormulas();
+}
+
+function restablecerFormulas() {
+  catalogoFormulas = JSON.parse(catalogoOriginal);
+  variablesElegidas = { x: null, y: null };
+  variablesExcluidas = [];
+  aplicarCambioFormulas();
+}
+
+function elegirVariable(eje, nombre) {
+  variablesElegidas[eje] = nombre;
+  // si eligio la misma variable en X e Y, la otra vuelve a la que toca por defecto
+  if (variablesElegidas.x === variablesElegidas.y) {
+    if (eje === "x") variablesElegidas.y = null;
+    else variablesElegidas.x = null;
+  }
+  aplicarCambioFormulas();
+}
+
+// Guarda en el navegador que formulas estan activas, el orden y las variables
+function guardarConfigFormulas() {
+  var config = { orden: [], variables: variablesElegidas, excluidas: variablesExcluidas };
+  for (var i = 0; i < catalogoFormulas.length; i++) {
+    config.orden.push({ id: catalogoFormulas[i].id, activa: catalogoFormulas[i].activa });
+  }
+  try {
+    localStorage.setItem("multistats_formulas", JSON.stringify(config));
+  } catch (e) {
+    // si no se puede guardar no pasa nada
+  }
+}
+
+function cargarConfigFormulas() {
+  var texto = null;
+  try {
+    texto = localStorage.getItem("multistats_formulas");
+  } catch (e) {
+    texto = null;
+  }
+  if (!texto) return;
+
+  var config = null;
+  try {
+    config = JSON.parse(texto);
+  } catch (e) {
+    return;
+  }
+  if (!config || !config.orden) return;
+
+  // armamos la lista otra vez en el orden guardado
+  var nuevaLista = [];
+  for (var i = 0; i < config.orden.length; i++) {
+    for (var j = 0; j < catalogoFormulas.length; j++) {
+      if (catalogoFormulas[j].id === config.orden[i].id) {
+        catalogoFormulas[j].activa = config.orden[i].activa;
+        nuevaLista.push(catalogoFormulas[j]);
       }
     }
   }
-}
-
-function reiniciarDashboard() {
-  configDashboard = {
-    algoritmo: "kmeans",
-    k: 2,
-    distancia: "euclidiana",
-    qMinkowski: 2,
-    centroidesTipo: "aleatorio",
-    enlaceJerarquico: "ward",
-    imputacionFaltantes: "media",
-    metodoOutliers: "iqr",
-    tratarOutliers: "resaltar",
-    tipoEscalamiento: "ninguno",
-    tipoTransformacion: "ninguna",
-    variableUnivariadaIdx: 0,
-    metodoIntervalos: "sturges",
-    numIntervalos: 5,
-    varXIdx: 0,
-    varYIdx: 1,
-    tipoCorrelacion: "pearson",
-    estiloConclusiones: "academico",
-    nivelConfianza: "0.95"
-  };
-
-  actualizarPanelParametrosDinamico();
-  var inpK = document.getElementById("dash-input-k");
-  if (inpK) inpK.value = 2;
-  ejecutarClusteringDashboard();
-
-  if (typeof window.mostrarToast === "function") {
-    window.mostrarToast("Parámetros restablecidos a valores por defecto.", "info");
+  // si hay formulas nuevas que no estaban guardadas, van al final
+  for (var k = 0; k < catalogoFormulas.length; k++) {
+    if (nuevaLista.indexOf(catalogoFormulas[k]) === -1) nuevaLista.push(catalogoFormulas[k]);
   }
+  catalogoFormulas = nuevaLista;
+
+  if (config.variables) variablesElegidas = config.variables;
+  if (config.excluidas) variablesExcluidas = config.excluidas;
 }
 
-function cambiarK(delta) {
-  var kActual = configDashboard.k || 2;
-  var nuevoK = Math.max(1, Math.min(datos.filas || 6, kActual + delta));
-  configDashboard.k = nuevoK;
-  var inpK = document.getElementById("dash-input-k");
-  if (inpK) inpK.value = nuevoK;
-  ejecutarClusteringDashboard();
+// Filtra las tarjetas paso a paso por tema (píldoras)
+function filtrarPasoAPaso(tipo, boton) {
+  var pills = document.querySelectorAll(".dash-filtro-pills .dash-pill");
+  pills.forEach(function (p) { p.classList.remove("dash-pill--activo"); });
+  if (boton) boton.classList.add("dash-pill--activo");
+
+  var cards = document.querySelectorAll(".dash-paso-card");
+  cards.forEach(function (c) {
+    if (tipo === "todos" || c.getAttribute("data-paso") === tipo) {
+      c.style.display = "flex";
+    } else {
+      c.style.display = "none";
+    }
+  });
 }
 
-function mostrarToastCompletado(segundos) {
-  var toast = document.getElementById("dash-toast-completado");
-  if (!toast) return;
-  toast.innerHTML = "<span class='dash-toast-check'>✓</span> Clustering completado en " + (segundos || "0.03") + "s";
-  toast.style.display = "flex";
-  clearTimeout(toast._timer);
-  toast._timer = setTimeout(function() { toast.style.display = "none"; }, 3500);
-}
-
-// -----------------------------------------------------------------------------
-// 8. TABS Y FILTRADO DE LA ZONA CENTRAL
-// -----------------------------------------------------------------------------
-
+// Cambio de pestañas en la tarjeta central (Dispersión, Clúster, Boxplot, Resolución, Reporte)
 function cambiarTabResolucion(tabNombre, boton) {
   var tabs = document.querySelectorAll(".dash-res-tab");
-  tabs.forEach(function(t) { t.classList.remove("dash-res-tab--activo"); });
-
+  tabs.forEach(function (t) { t.classList.remove("dash-res-tab--activo"); });
   if (boton) {
     boton.classList.add("dash-res-tab--activo");
   } else {
-    var elem = document.querySelector('.dash-res-tab[data-tab="' + tabNombre + '"]');
-    if (elem) elem.classList.add("dash-res-tab--activo");
+    var tabElem = document.querySelector('.dash-res-tab[data-tab="' + tabNombre + '"]');
+    if (tabElem) tabElem.classList.add("dash-res-tab--activo");
   }
 
+  // Sincronizar el enlace "Interpretación" en el encabezado
   var linkInterp = document.getElementById("dash-menu-interpretacion");
   if (linkInterp) {
     if (tabNombre === "pasos") linkInterp.classList.add("dash-menu-link--activo");
@@ -1115,6 +769,10 @@ function cambiarTabResolucion(tabNombre, boton) {
   var barraFiltros = document.getElementById("dash-barra-filtros");
   var areaGrafico = document.getElementById("dash-area-grafico");
   var areaReporte = document.getElementById("dash-area-reporte");
+
+  // el panel de formulas solo tiene sentido en la resolucion paso a paso
+  var panelFormulas = document.getElementById("dash-panel-formulas");
+  if (panelFormulas && tabNombre !== "pasos") panelFormulas.style.display = "none";
 
   if (tabNombre === "pasos") {
     if (gridPasos) gridPasos.style.display = "grid";
@@ -1127,7 +785,6 @@ function cambiarTabResolucion(tabNombre, boton) {
     if (barraFiltros) barraFiltros.style.display = "none";
     if (areaGrafico) areaGrafico.style.display = "none";
     if (areaReporte) areaReporte.style.display = "block";
-    actualizarReporteAnaliticoCompleto();
   } else {
     if (gridPasos) gridPasos.style.display = "none";
     if (barraFiltros) barraFiltros.style.display = "none";
@@ -1137,372 +794,51 @@ function cambiarTabResolucion(tabNombre, boton) {
   }
 }
 
-function filtrarPasoAPaso(tipo, boton) {
-  var pills = document.querySelectorAll(".dash-filtro-pills .dash-pill");
-  pills.forEach(function(p) { p.classList.remove("dash-pill--activo"); });
-  if (boton) boton.classList.add("dash-pill--activo");
-
-  var cards = document.querySelectorAll(".dash-paso-card");
-  cards.forEach(function(c) {
-    if (tipo === "todos" || c.getAttribute("data-paso") === tipo) {
-      c.style.display = "flex";
-    } else {
-      c.style.display = "none";
-    }
-  });
-}
-
-function generarGraficoEnTab(tipo) {
-  var contenedor = document.getElementById("dash-area-grafico");
-  if (!contenedor) return;
-  contenedor.innerHTML = "";
-
-  var numCols = obtenerTodasVariablesNumericas().numericas;
-  if (numCols.length === 0) {
-    contenedor.innerHTML = "<p style='color:#6f928d;'>Agrega al menos una variable numérica para graficar.</p>";
-    return;
-  }
-
-  var c1 = numCols[0];
-  var c2 = numCols.length > 1 ? numCols[1] : numCols[0];
-  var pares = paresValidos(c1.col, c2.col);
-
-  var svgCard = null;
-  if (tipo === "dispersion") {
-    var reg = numCols.length > 1 ? regresionSimple(pares.x, pares.y) : null;
-    svgCard = dibujarDispersion(pares.x, pares.y, c1.col.nombre, c2.col.nombre, reg);
-  } else if (tipo === "cluster") {
-    var matriz = [];
-    for (var i = 0; i < pares.n; i++) matriz.push([pares.x[i], pares.y[i]]);
-    var km = ejecutarKmeans(matriz, Math.min(configDashboard.k || 2, pares.n), 50, configDashboard.distancia || "euclidiana", 2);
-    if (km) {
-      svgCard = dibujarClusters(matriz, km.asignaciones, [c1.col.nombre, c2.col.nombre], km.centroides, false);
-    }
-  } else if (tipo === "boxplot") {
-    svgCard = dibujarCaja(c2.col.valores, c2.col.nombre);
-  }
-
-  if (svgCard) contenedor.appendChild(svgCard);
-}
-
-// Genera el Reporte Analítico completo con los resultados de todas las opciones activas
-function actualizarReporteAnaliticoCompleto() {
-  var panel = document.getElementById("panel-resultados");
-  if (!panel) return;
-  panel.innerHTML = "";
-
-  var info = obtenerTodasVariablesNumericas();
-  var numCols = info.numericas;
-
-  if (numCols.length === 0 || datos.filas === 0) {
-    panel.innerHTML = "<p class='res-vacio-texto'>No hay variables numéricas u observaciones para generar el reporte.</p>";
-    return;
-  }
-
-  var hayClustering = opcionesActivas.indexOf("kmeans") !== -1 ||
-                      opcionesActivas.indexOf("kmedoids") !== -1 ||
-                      opcionesActivas.indexOf("jerarquico") !== -1;
-
-  var hayPreprocesamiento = opcionesActivas.indexOf("exploracion") !== -1 ||
-                            opcionesActivas.indexOf("limpieza") !== -1 ||
-                            opcionesActivas.indexOf("outliers") !== -1 ||
-                            opcionesActivas.indexOf("transformaciones") !== -1 ||
-                            opcionesActivas.indexOf("escalamiento") !== -1;
-
-  var hayUnivariado = opcionesActivas.indexOf("tendencia") !== -1 ||
-                      opcionesActivas.indexOf("dispersion") !== -1 ||
-                      opcionesActivas.indexOf("boxplot") !== -1;
-
-  var hayMultivariado = opcionesActivas.indexOf("covarianza") !== -1 ||
-                        opcionesActivas.indexOf("correlacion") !== -1 ||
-                        opcionesActivas.indexOf("matriz") !== -1 ||
-                        opcionesActivas.indexOf("pca") !== -1;
-
-  var hayInterpretacion = opcionesActivas.indexOf("conclusiones") !== -1;
-
-  if (!hayClustering && !hayPreprocesamiento && !hayUnivariado && !hayMultivariado && !hayInterpretacion) {
-    panel.innerHTML = "<div class='res-advertencia'>Selecciona al menos una opción en la barra lateral izquierda para generar su reporte analítico.</div>";
-    return;
-  }
-
-  // Título e información general
-  mostrarTituloResultado("Reporte Analítico Integral");
-  mostrarSubtitulo("Universidad Nacional del Altiplano · Facultad de Ingeniería Estadística e Informática (UNA - FIEI)");
-  mostrarParrafo("Observaciones evaluadas: <strong>" + datos.filas + "</strong> | Variables numéricas: <strong>" + numCols.length + "</strong> | Módulos activos en el análisis: <strong>" + opcionesActivas.length + "</strong>");
-
-  // 1. PREPROCESAMIENTO DE DATOS
-  if (hayPreprocesamiento) {
-    mostrarSubtitulo("1. Preprocesamiento, Limpieza y Requisitos de Datos");
-    var filasPrep = [];
-    for (var c = 0; c < datos.columnas.length; c++) {
-      var colP = datos.columnas[c];
-      var vacios = contarVacios(colP.valores);
-      var nums = valoresNumericosValidos(colP.valores);
-      var tieneOutliers = "Sin atípicos";
-      if (nums.length >= 4) {
-        var ct = cuartiles(nums);
-        var iqr = ct.q3 - ct.q1;
-        var li = ct.q1 - 1.5 * iqr;
-        var ls = ct.q3 + 1.5 * iqr;
-        var outCount = nums.filter(function(v) { return v < li || v > ls; }).length;
-        tieneOutliers = outCount > 0 ? (outCount + " valor(es) fuera de rango") : "Sin atípicos (IQR normal)";
-      }
-      filasPrep.push([
-        colP.nombre,
-        colP.tipoVariable || (colP.tipo === "numerica" ? "Numérica Continua" : "Categórica Nominal"),
-        vacios === 0 ? "Completos (0 perdidos)" : (vacios + " perdidos imputados (" + (configDashboard.imputacionFaltantes || "media") + ")"),
-        tieneOutliers,
-        configDashboard.tipoEscalamiento === "zscore" ? "Estandarización Z-Score (μ=0, σ=1)" : "Escala original"
-      ]);
-    }
-    mostrarTabla(["Variable", "Naturaleza", "Valores Perdidos", "Detección Outliers (Tukey)", "Escalamiento"], filasPrep);
-  }
-
-  // 2. ANÁLISIS UNIVARIADO E INTERVALOS
-  if (hayUnivariado) {
-    mostrarSubtitulo("2. Resumen Estadístico Univariado y Frecuencias");
-    var filasResumen = [];
-    for (var v = 0; v < numCols.length; v++) {
-      var colU = numCols[v].col;
-      var vals = valoresNumericosValidos(colU.valores);
-      var s = vals.length > 0 ? resumenUnivariado(vals) : null;
-      filasResumen.push([
-        colU.nombre,
-        s ? redondear(s.media, 2) : "—",
-        s ? redondear(s.mediana, 2) : "—",
-        s && s.moda ? (s.moda.tipo === "unica" ? String(s.moda.valor) : (s.moda.tipo === "multiple" ? s.moda.valores.join(", ") : "Sin moda")) : "—",
-        s ? redondear(s.varianzaMuestral, 2) : "—",
-        s ? redondear(s.desviacionMuestral, 2) : "—",
-        s ? redondear(s.coeficienteVariacion, 1) + "%" : "—",
-        s ? redondear(s.minimo, 1) : "—",
-        s ? redondear(s.maximo, 1) : "—"
-      ]);
-    }
-    mostrarTabla(["Variable", "Media (x̄)", "Mediana (Me)", "Moda (Mo)", "Varianza (s²)", "Desv. Est. (s)", "CV (%)", "Mínimo", "Máximo"], filasResumen);
-
-    // Tabla de frecuencias por intervalos para la variable activa
-    var idxVarInt = configDashboard.variableUnivariadaIdx || numCols[0].idx;
-    var colInt = datos.columnas[idxVarInt] || numCols[0].col;
-    var valsInt = valoresNumericosValidos(colInt.valores);
-    var kInt = (configDashboard.metodoIntervalos === "manual_k") ? (configDashboard.numIntervalos || 5) : null;
-    var tablaInt = tablaFrecuenciasIntervalos(valsInt, kInt);
-
-    if (tablaInt && tablaInt.intervalos) {
-      mostrarParrafo("<strong>Tabla de Distribución de Frecuencias Agrupadas:</strong> " + colInt.nombre + " (" + (configDashboard.metodoIntervalos === "manual_k" ? "k manual = " + tablaInt.numIntervalos : "Regla de Sturges: k = " + tablaInt.numIntervalos) + ", Amplitud c = " + redondear(tablaInt.amplitud, 2) + ")");
-      var filasInt = [];
-      for (var t = 0; t < tablaInt.intervalos.length; t++) {
-        var it = tablaInt.intervalos[t];
-        filasInt.push([
-          (t + 1),
-          "[" + redondear(it.limiteInferior, 2) + " – " + redondear(it.limiteSuperior, 2) + (t === tablaInt.intervalos.length - 1 ? "]" : ")"),
-          redondear(it.marcaClase, 2),
-          it.absoluta,
-          redondear(it.relativa, 3),
-          redondear(it.porcentual, 1) + "%",
-          it.acumulada,
-          redondear(it.relativaAcumulada, 3)
-        ]);
-      }
-      mostrarTabla(["i", "Intervalo [Li, Ls)", "Marca (Xi)", "fi (Absoluta)", "hi (Relativa)", "hi% (Porcentual)", "Fi (Acumulada)", "Hi (Rel. Acum.)"], filasInt);
-    }
-  }
-
-  // 3. ANÁLISIS MULTIVARIADO Y REGRESIÓN
-  if (hayMultivariado) {
-    mostrarSubtitulo("3. Análisis Multivariado y Dependencia Lineal");
-    if (numCols.length >= 2) {
-      var colsMat = numCols.map(function(item) { return item.col; });
-      var nombresMat = colsMat.map(function(c) { return c.nombre; });
-
-      var matCor = matrizCorrelaciones(colsMat);
-      var filasCor = [];
-      for (var r = 0; r < nombresMat.length; r++) {
-        var fila = [nombresMat[r]];
-        for (var c3 = 0; c3 < nombresMat.length; c3++) {
-          fila.push(redondear(matCor[r][c3], 3));
-        }
-        filasCor.push(fila);
-      }
-      mostrarParrafo("<strong>Matriz de Correlaciones de Pearson (r):</strong>");
-      mostrarTabla(["Variable"].concat(nombresMat), filasCor);
-
-      var colX = numCols[0].col;
-      var colY = numCols.length > 1 ? numCols[1].col : numCols[0].col;
-      var pares = paresValidos(colX, colY);
-      if (pares.n >= 2) {
-        var reg = regresionSimple(pares.x, pares.y);
-        if (reg) {
-          mostrarParrafo("<strong>Ecuación de Regresión Ajustada:</strong> " + colY.nombre + " = " + redondear(reg.b0, 3) + " + " + redondear(reg.b1, 3) + " × " + colX.nombre + " · (R² = " + redondear(reg.r2, 3) + ", R² ajustado = " + redondear(reg.r2Ajustado, 3) + ")");
-        }
-      }
-    }
-  }
-
-  // 4. CLUSTERING (APRENDIZAJE NO SUPERVISADO)
-  if (hayClustering) {
-    mostrarSubtitulo("4. Agrupamiento No Supervisado (Clustering)");
-    var kActual = Math.min(Math.max(1, configDashboard.k || 2), datos.filas);
-    var algNombre = (configDashboard.algoritmo === "kmedoids") ? "K-Medoids (PAM)" :
-                    (configDashboard.algoritmo === "jerarquico" ? "Clustering Jerárquico" : "K-Means");
-
-    var matrizCluster = [];
-    for (var f2 = 0; f2 < datos.filas; f2++) {
-      var rowV = [];
-      for (var c4 = 0; c4 < numCols.length; c4++) {
-        var val = numCols[c4].col.valores[f2];
-        rowV.push(typeof val === "number" ? val : 0);
-      }
-      matrizCluster.push(rowV);
-    }
-
-    var resClust = (configDashboard.algoritmo === "kmedoids")
-      ? ejecutarKmedoids(matrizCluster, kActual, 100, configDashboard.distancia || "euclidiana", configDashboard.qMinkowski || 2)
-      : ejecutarKmeans(matrizCluster, kActual, 100, configDashboard.distancia || "euclidiana", configDashboard.qMinkowski || 2);
-
-    if (resClust) {
-      mostrarKPIs([
-        { valor: algNombre, etiqueta: "Algoritmo aplicado" },
-        { valor: String(kActual), etiqueta: "Número de Clústeres (K)" },
-        { valor: configDashboard.distancia || "Euclidiana", etiqueta: "Distancia" },
-        { valor: String(resClust.iteraciones), etiqueta: "Iteraciones" },
-        { valor: redondear(resClust.wcss || resClust.costoTotal || 0, 1), etiqueta: "SCDC / Costo" }
-      ]);
-
-      if (resClust.centroides) {
-        var encabezadosCentroides = ["Clúster"].concat(numCols.map(function(c) { return c.col.nombre; }));
-        var filasCentroides = [];
-        for (var idxCent = 0; idxCent < resClust.centroides.length; idxCent++) {
-          var filaCent = ["Clúster " + (idxCent + 1)];
-          for (var dim = 0; dim < resClust.centroides[idxCent].length; dim++) {
-            filaCent.push(redondear(resClust.centroides[idxCent][dim], 2));
-          }
-          filasCentroides.push(filaCent);
-        }
-        mostrarParrafo("<strong>Centroides / Medoides Finales:</strong>");
-        mostrarTabla(encabezadosCentroides, filasCentroides);
-      }
-
-      var conteoG = new Array(kActual).fill(0);
-      if (resClust.asignaciones) {
-        for (var a = 0; a < resClust.asignaciones.length; a++) conteoG[resClust.asignaciones[a]]++;
-      }
-      var filasDistr = [];
-      for (var g = 0; g < kActual; g++) {
-        var pct = datos.filas > 0 ? (conteoG[g] / datos.filas) * 100 : 0;
-        filasDistr.push(["Clúster " + (g + 1), conteoG[g] + " observaciones", redondear(pct, 1) + "%"]);
-      }
-      mostrarParrafo("<strong>Distribución de Miembros por Clúster:</strong>");
-      mostrarTabla(["Clúster", "Frecuencia", "Porcentaje Muestral"], filasDistr);
-    }
-  }
-
-  // 5. INTERPRETACIÓN AUTOMÁTICA
-  if (hayInterpretacion) {
-    mostrarSubtitulo("5. Interpretación Automática y Conclusiones");
-    var interpTexto = document.getElementById("dash-interp-cuerpo");
-    mostrarInterpretacion(interpTexto ? interpTexto.textContent : "Diagnóstico completado.");
-  }
-}
-
-// -----------------------------------------------------------------------------
-// 9. EXPORTACIÓN A WORD CON REQUISITOS Y FÓRMULAS
-// -----------------------------------------------------------------------------
-
-function exportarResolucionWord() {
-  var grid = document.getElementById("dash-pasos-grid");
-  if (!grid) return;
-
-  var formulasActivas = obtenerListaFormulasActivas().filter(function(f) { return f.activa; });
-
-  var filasTablaHTML = "";
-  for (var f = 0; f < datos.filas; f++) {
-    filasTablaHTML += "<tr><td style='border:1px solid #ccc; padding:4px; text-align:center;'>" + (f + 1) + "</td>";
-    for (var c = 0; c < datos.columnas.length; c++) {
-      var val = datos.columnas[c].valores[f];
-      filasTablaHTML += "<td style='border:1px solid #ccc; padding:4px;'>" + (val !== null && val !== undefined ? val : "") + "</td>";
-    }
-    if (datos.asignaciones && datos.asignaciones.length === datos.filas) {
-      filasTablaHTML += "<td style='border:1px solid #ccc; padding:4px; text-align:center;'><strong>Clúster " + (datos.asignaciones[f] + 1) + "</strong></td>";
-    }
-    filasTablaHTML += "</tr>";
-  }
-
-  var encabezadosTablaHTML = "<tr><th style='border:1px solid #005953; background:#005953; color:#fff; padding:6px;'>#</th>";
-  for (var h = 0; h < datos.columnas.length; h++) {
-    encabezadosTablaHTML += "<th style='border:1px solid #005953; background:#005953; color:#fff; padding:6px;'>" + datos.columnas[h].nombre + "</th>";
-  }
-  if (datos.asignaciones) {
-    encabezadosTablaHTML += "<th style='border:1px solid #005953; background:#005953; color:#fff; padding:6px;'>Clúster</th>";
-  }
-  encabezadosTablaHTML += "</tr>";
-
-  var tablaDatosHTML = "<table style='border-collapse:collapse; width:100%; margin-bottom:16px; font-size:12px;'>" +
-    encabezadosTablaHTML + filasTablaHTML + "</table>";
-
-  var formulasSeccionHTML = "<h3>Fórmulas y Justificaciones Teóricas Activas</h3>";
-  for (var i = 0; i < formulasActivas.length; i++) {
-    var fItem = formulasActivas[i];
-    formulasSeccionHTML +=
-      "<div style='border:1px solid #cfe6e2; padding:10px; margin-bottom:10px; border-radius:4px; background:#f9fdfc;'>" +
-        "<div style='font-size:14px; font-weight:bold; color:#005953;'>" + (i + 1) + ". " + fItem.nombre + "</div>" +
-        "<div style='font-family:monospace; background:#e6f7f5; padding:4px 8px; margin:4px 0; border-radius:3px; font-size:13px; color:#004540;'>" + fItem.formula + "</div>" +
-        "<div style='font-size:12px; margin-bottom:4px;'><strong>Descripción:</strong> " + fItem.descripcion + "</div>" +
-        "<div style='font-size:12px; color:#047857;'><strong>Requisito / Justificación:</strong> " + (fItem.justificacion || "Cumple supuestos metodológicos.") + "</div>" +
-      "</div>";
-  }
-
-  var interpTexto = document.getElementById("dash-interp-cuerpo");
-  var conclusionesHTML = "<h3>Conclusiones e Interpretación Automática</h3><p style='background:#f0faf8; border-left:4px solid #00a896; padding:10px; font-size:13px;'>" +
-    (interpTexto ? interpTexto.textContent : "Sin conclusiones generadas.") + "</p>";
-
-  var html =
-    "<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>" +
-    "<head><meta charset='utf-8'><title>Informe Estadístico MultiStats</title>" +
-    "<style>body{font-family:Calibri,Arial,sans-serif; color:#132e2b; line-height:1.5; padding:20px;}" +
-    "h1{color:#005953; border-bottom:2px solid #005953; padding-bottom:4px; font-size:20px;}" +
-    "h2{color:#004540; font-size:16px; margin-top:16px;}" +
-    "h3{color:#005953; font-size:14px; margin-top:14px;}</style></head>" +
-    "<body>" +
-    "<h1>MultiStats · Informe de Análisis y Agrupamiento</h1>" +
-    "<p><strong>Universidad Nacional del Altiplano - Facultad de Ingeniería Estadística e Informática</strong><br>" +
-    "Fecha de emisión: " + new Date().toLocaleDateString() + " · Algoritmo: " + (configDashboard.algoritmo === "kmedoids" ? "K-Medoids (PAM)" : "K-Means") + " (K=" + (configDashboard.k || 2) + ")</p>" +
-    "<hr style='border:none; border-top:1px solid #cfe6e2; margin:14px 0;'>" +
-    "<h2>1. Conjunto de Datos Analizado</h2>" + tablaDatosHTML +
-    "<h2>2. Requisitos Metodológicos y Formulación Matemática</h2>" + formulasSeccionHTML +
-    "<h2>3. Interpretación de Resultados</h2>" + conclusionesHTML +
-    "</body></html>";
-
-  var blob = new Blob([html], { type: "application/msword;charset=utf-8" });
-  descargarBlob(blob, "multistats_informe_completo.doc");
-
-  if (typeof window.mostrarToast === "function") {
-    window.mostrarToast("Informe Word (.doc) exportado con éxito.", "exito");
-  }
-}
-
-// -----------------------------------------------------------------------------
-// 10. MENÚS DESPLEGABLES Y ACCIONES SUPERIORES
-// -----------------------------------------------------------------------------
-
+// Control de menús desplegables del encabezado (Archivo, Editar, Datos, Analizar, Gráficos, Ayuda)
 function toggleDropdownMenu(idMenu, evento) {
   if (evento) evento.stopPropagation();
   var menu = document.getElementById(idMenu);
   if (!menu) return;
   var estaAbierto = menu.classList.contains("dash-dropdown--abierto");
   cerrarTodosDropdowns();
-  if (!estaAbierto) menu.classList.add("dash-dropdown--abierto");
+  if (!estaAbierto) {
+    // los submenus se vuelven a armar por si se agrego o cambio una columna
+    if ((idMenu === "menu-analizar" || idMenu === "menu-graficos") && typeof dibujarSubmenus === "function") dibujarSubmenus();
+    menu.classList.add("dash-dropdown--abierto");
+  }
 }
 
 function cerrarTodosDropdowns() {
   var abiertos = document.querySelectorAll(".dash-dropdown.dash-dropdown--abierto");
-  abiertos.forEach(function(m) { m.classList.remove("dash-dropdown--abierto"); });
+  abiertos.forEach(function (m) { m.classList.remove("dash-dropdown--abierto"); });
 }
 
 if (typeof document !== "undefined" && document.addEventListener) {
-  document.addEventListener("click", cerrarTodosDropdowns);
-  document.addEventListener("keydown", function(e) { if (e.key === "Escape") cerrarTodosDropdowns(); });
+  document.addEventListener("click", function () {
+    cerrarTodosDropdowns();
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") cerrarTodosDropdowns();
+  });
 }
 
+// Pregunta una cantidad y la pone en la cajita de la tabla. Devuelve false si cancela
+function pedirCantidad(mensaje, idInput) {
+  var input = document.getElementById(idInput);
+  if (typeof window.prompt !== "function") return true; // sin prompt usamos lo que hay en la cajita
+  var actual = input && input.value ? input.value : "1";
+  var respuesta = window.prompt(mensaje, actual);
+  if (respuesta === null) return false;
+  var cant = parseInt(respuesta, 10);
+  if (isNaN(cant) || cant < 1) {
+    if (typeof window.mostrarToast === "function") window.mostrarToast("Escribe un número mayor o igual a 1.", "error");
+    return false;
+  }
+  if (input) input.value = cant;
+  return true;
+}
+
+// Ejecución de acciones reales de los menús
 function ejecutarAccionMenu(accion) {
   cerrarTodosDropdowns();
 
@@ -1514,67 +850,405 @@ function ejecutarAccionMenu(accion) {
   } else if (accion === "exportar-excel") {
     if (typeof exportarExcel === "function") exportarExcel();
   } else if (accion === "exportar-word") {
-    exportarResolucionWord();
+    if (typeof exportarResolucionWord === "function") exportarResolucionWord();
   } else if (accion === "imprimir-pdf") {
     window.print();
   } else if (accion === "limpiar-datos") {
     limpiarTablaDatos();
+  } else if (accion === "deshacer") {
+    if (typeof deshacerCambio === "function") deshacerCambio();
   } else if (accion === "agregar-fila") {
-    agregarFilas(1);
+    if (pedirCantidad("¿Cuántas filas deseas agregar?", "input-cant-filas")) agregarVariasFilas();
   } else if (accion === "agregar-columna") {
-    agregarColumnas(1);
-  } else if (accion === "agregar-dimensiones") {
-    abrirModalAgregarDimensiones();
+    if (pedirCantidad("¿Cuántas columnas deseas agregar?", "input-cant-columnas")) agregarVariasColumnas();
+  } else if (accion === "color-encabezado") {
+    var inputColor = document.getElementById("input-color-encabezado");
+    if (inputColor && inputColor.click) inputColor.click();
+  } else if (accion === "elegir-k") {
+    analizarEleccionK();
+  } else if (accion === "diagnostico-limpieza") {
+    mostrarDiagnosticoLimpieza();
+  } else if (accion === "imputar-media") {
+    imputarValoresPerdidos("media");
+  } else if (accion === "imputar-mediana") {
+    imputarValoresPerdidos("mediana");
+  } else if (accion === "imputar-moda") {
+    imputarValoresPerdidos("moda");
+  } else if (accion === "quitar-duplicados") {
+    quitarDuplicados();
+  } else if (accion === "detectar-outliers") {
+    mostrarTarjetaOutliers();
+  } else if (accion === "elegir-formulas") {
+    cambiarTabResolucion("pasos", document.querySelector('[data-tab="pasos"]'));
+    var panelF = document.getElementById("dash-panel-formulas");
+    if (panelF && panelF.style.display !== "block") mostrarPanelFormulas();
   } else if (accion === "filtrar-datos") {
     filtrarDatosValidos();
   } else if (accion === "ir-tabla") {
     var tbl = document.getElementById("contenedor-tabla");
-    if (tbl) { tbl.scrollIntoView({ behavior: "smooth" }); tbl.focus(); }
+    if (tbl) {
+      tbl.scrollIntoView({ behavior: "smooth" });
+      tbl.focus();
+    }
   } else if (accion === "toggle-estandarizar") {
-    configDashboard.tipoEscalamiento = (configDashboard.tipoEscalamiento === "zscore") ? "ninguno" : "zscore";
-    actualizarPanelParametrosDinamico();
+    var chk = document.getElementById("check-estandarizar");
+    if (chk) chk.checked = !chk.checked;
     ejecutarClusteringDashboard();
+    if (typeof window.mostrarToast === "function") {
+      window.mostrarToast("Estandarización: " + (chk && chk.checked ? "Activada" : "Desactivada"), "info");
+    }
   } else if (accion === "resumen-univariado") {
+    if (typeof actualizarSelectoresVariables === "function") actualizarSelectoresVariables();
     if (typeof ejecutarResumenUnivariado === "function") ejecutarResumenUnivariado();
   } else if (accion === "frecuencias-intervalos") {
-    if (typeof ejecutarIntervalos === "function") ejecutarIntervalos();
+    // primero se abre la ventana para que el usuario elija cuantos intervalos o los limites
+    if (typeof actualizarSelectoresVariables === "function") actualizarSelectoresVariables();
+    abrirModalSeccion("estadistica");
+    var campoInt = document.getElementById("input-num-intervalos");
+    if (campoInt && campoInt.focus) campoInt.focus();
   } else if (accion === "covarianza-correlacion") {
+    if (typeof actualizarSelectoresVariables === "function") actualizarSelectoresVariables();
     if (typeof ejecutarCovCor === "function") ejecutarCovCor();
   } else if (accion === "matriz-correlaciones") {
+    if (typeof actualizarSelectoresVariables === "function") actualizarSelectoresVariables();
     if (typeof ejecutarMatrizCor === "function") ejecutarMatrizCor();
   } else if (accion === "matriz-covarianzas") {
+    if (typeof actualizarSelectoresVariables === "function") actualizarSelectoresVariables();
     if (typeof ejecutarMatrizCov === "function") ejecutarMatrizCov();
   } else if (accion === "regresion-simple") {
+    if (typeof actualizarSelectoresVariables === "function") actualizarSelectoresVariables();
     if (typeof ejecutarRegSimple === "function") ejecutarRegSimple();
   } else if (accion === "regresion-multiple") {
+    if (typeof actualizarSelectoresVariables === "function") actualizarSelectoresVariables();
     if (typeof ejecutarRegMultiple === "function") ejecutarRegMultiple();
+  } else if (accion === "ic-media") {
+    if (typeof actualizarSelectoresVariables === "function") actualizarSelectoresVariables();
+    if (typeof ejecutarICMedia === "function") ejecutarICMedia();
+  } else if (accion === "prueba-t-una") {
+    if (typeof actualizarSelectoresVariables === "function") actualizarSelectoresVariables();
+    if (typeof ejecutarTUnaMedia === "function") ejecutarTUnaMedia();
+  } else if (accion === "prueba-t-dos") {
+    if (typeof actualizarSelectoresVariables === "function") actualizarSelectoresVariables();
+    if (typeof ejecutarTDosMedias === "function") ejecutarTDosMedias();
+  } else if (accion === "config-estadistica") {
+    abrirModalSeccion("estadistica");
   } else if (accion === "grafico-dispersion") {
     cambiarTabResolucion("dispersion");
   } else if (accion === "grafico-cluster") {
     cambiarTabResolucion("cluster");
   } else if (accion === "grafico-boxplot") {
     cambiarTabResolucion("boxplot");
+  } else if (accion === "grafico-histograma") {
+    if (typeof actualizarSelectoresVariables === "function") actualizarSelectoresVariables();
+    if (typeof ejecutarGraficoHistograma === "function") ejecutarGraficoHistograma();
+  } else if (accion === "grafico-barras") {
+    if (typeof actualizarSelectoresVariables === "function") actualizarSelectoresVariables();
+    if (typeof ejecutarGraficoBarras === "function") ejecutarGraficoBarras();
+  } else if (accion === "config-graficos") {
+    abrirModalSeccion("graficos");
   } else if (accion === "interpretacion") {
     cambiarTabResolucion("pasos");
     var interpCard = document.querySelector(".dash-card-interp");
     if (interpCard) {
       interpCard.scrollIntoView({ behavior: "smooth" });
       interpCard.style.outline = "2px solid #00a896";
-      setTimeout(function() { interpCard.style.outline = "none"; }, 1500);
+      setTimeout(function () { interpCard.style.outline = "none"; }, 1500);
     }
   } else if (accion === "ayuda-guia") {
     mostrarAyudaDashboard();
+  } else if (accion === "ayuda-acerca") {
+    alert(
+      "MultiStats v2.0 · Aprendizaje no supervisado\n\n" +
+      "Universidad Nacional del Altiplano - Puno\n" +
+      "Facultad de Ingeniería Estadística e Informática (FINESI)\n\n" +
+      "Plataforma de clustering interactivo (K-Means y K-Medoids),\n" +
+      "análisis estadístico descriptivo e inferencial y resolución matemática paso a paso."
+    );
   }
 }
 
-// -----------------------------------------------------------------------------
-// 11. INICIALIZACIÓN DE EVENTOS DEL DASHBOARD Y MULTI-SELECCIÓN
-// -----------------------------------------------------------------------------
+// Genera el gráfico interactivo directamente en el contenedor del tab
+function generarGraficoEnTab(tipo) {
+  var contenedor = document.getElementById("dash-area-grafico");
+  if (!contenedor) return;
+  contenedor.innerHTML = "";
 
+  var vars = obtenerVariablesPrincipales();
+  if (!vars.x) {
+    contenedor.innerHTML = "<p style='color:#6f928d;'>Se necesita al menos una variable numérica.</p>";
+    return;
+  }
+
+  var svgCard = null;
+
+  if (tipo === "boxplot") {
+    // el boxplot sale con una sola variable (Y si hay dos, si no X)
+    var colCaja = vars.y ? vars.y : vars.x;
+    var valoresCaja = valoresNumericosValidos(colCaja.valores);
+    if (valoresCaja.length < 2) {
+      contenedor.innerHTML = "<p style='color:#6f928d;'>Datos insuficientes para graficar.</p>";
+      return;
+    }
+    svgCard = dibujarCaja(valoresCaja, colCaja.nombre);
+  } else if (!vars.y) {
+    // dispersion y cluster necesitan dos ejes
+    if (tipo === "cluster") {
+      var calc1 = calcularClusterDashboard();
+      if (calc1 && calc1.res && calc1.res.arbol) {
+        contenedor.innerHTML = "<div class='dend-contenedor'>" +
+          dibujarDendrogramaSVG(calc1.res.arbol, calc1.etiquetas, calc1.res.asignaciones, calc1.res.alturaCorte, COLORES_GRUPOS) + "</div>";
+        return;
+      }
+    }
+    contenedor.innerHTML = "<p style='color:#6f928d;'>Este gráfico necesita 2 variables numéricas (con una sola variable mira la tarjeta del clúster).</p>";
+    return;
+  } else if (tipo === "dispersion") {
+    var pares = paresValidos(vars.x, vars.y);
+    if (pares.n < 2) {
+      contenedor.innerHTML = "<p style='color:#6f928d;'>Datos insuficientes para graficar.</p>";
+      return;
+    }
+    var reg = regresionSimple(pares.x, pares.y);
+    svgCard = dibujarDispersion(pares.x, pares.y, vars.x.nombre, vars.y.nombre, reg);
+  } else if (tipo === "cluster") {
+    // el mismo resultado que la resolucion paso a paso (mismo algoritmo, K y centros iniciales)
+    var calc = calcularClusterDashboard();
+    if (calc && calc.res) {
+      var esMedoide = usaMedoides(calc.config.algoritmo);
+      var centrosGraf = calc.res.medoides ? calc.res.medoides : calc.res.centroides;
+      svgCard = dibujarClusters(calc.matriz, calc.res.asignaciones, [vars.x.nombre, vars.y.nombre], centrosGraf, esMedoide);
+      // en el jerarquico tambien va el dendrograma
+      if (calc.res.arbol) {
+        if (svgCard) contenedor.appendChild(svgCard);
+        var cajaDend = document.createElement("div");
+        cajaDend.className = "dend-contenedor";
+        cajaDend.innerHTML = dibujarDendrogramaSVG(calc.res.arbol, calc.etiquetas, calc.res.asignaciones, calc.res.alturaCorte, COLORES_GRUPOS);
+        contenedor.appendChild(cajaDend);
+        return;
+      }
+    }
+  }
+
+  if (svgCard) {
+    contenedor.appendChild(svgCard);
+  }
+}
+
+// Exportar resolución a archivo Word (.doc)
+function exportarResolucionWord() {
+  var contenido = document.getElementById("dash-pasos-grid");
+  if (!contenido) return;
+
+  // tabla de datos (sin los inputs, solo el texto)
+  var tablaDatos = "<table border='1' cellpadding='4' style='border-collapse:collapse;'><tr><th>#</th>";
+  for (var c = 0; c < datos.columnas.length; c++) {
+    tablaDatos += "<th>" + escaparHTML(datos.columnas[c].nombre) + "</th>";
+  }
+  tablaDatos += "</tr>";
+  for (var f = 0; f < datos.filas; f++) {
+    tablaDatos += "<tr><td>" + (f + 1) + "</td>";
+    for (var c2 = 0; c2 < datos.columnas.length; c2++) {
+      var v = datos.columnas[c2].valores[f];
+      tablaDatos += "<td>" + (v === null || v === undefined ? "" : escaparHTML(v)) + "</td>";
+    }
+    tablaDatos += "</tr>";
+  }
+  tablaDatos += "</table>";
+
+  // resultados del cluster en otra tabla
+  var tablaRes = "";
+  if (datos.asignaciones && datos.asignaciones.length > 0) {
+    tablaRes = "<h3>2. Resultados del agrupamiento</h3><table border='1' cellpadding='4' style='border-collapse:collapse;'><tr><th>Fila</th><th>Clúster</th></tr>";
+    var total = Math.min(datos.asignaciones.length, datos.filas);
+    for (var i = 0; i < total; i++) {
+      tablaRes += "<tr><td>" + (filaDeAsignacion(i) + 1) + "</td><td>" + (datos.asignaciones[i] + 1) + "</td></tr>";
+    }
+    tablaRes += "</table>";
+  }
+
+  var html =
+    "<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>" +
+    "<head><meta charset='utf-8'><title>Resolución Paso a Paso - MultiStats</title>" +
+    "<style>body{font-family:Arial,sans-serif;color:#132e2b;line-height:1.6;} " +
+    "h2,h3{color:#005953;} th{background:#005953;color:#ffffff;} .dash-paso-card{border:1px solid #cfe6e2;padding:12px;margin-bottom:12px;} " +
+    ".dash-paso-formula{font-family:'Courier New',monospace;background:#f4faf8;} .dash-paso-desc{font-style:italic;color:#4a6b66;}</style></head>" +
+    "<body><h2>MultiStats · Resolución Paso a Paso</h2>" +
+    "<p><strong>Universidad Nacional del Altiplano - Facultad de Ingeniería Estadística e Informática</strong></p>" +
+    "<hr><h3>1. Tabla de datos</h3>" + tablaDatos + tablaRes +
+    "<h3>" + (tablaRes ? "3" : "2") + ". Resolución paso a paso</h3>" + contenido.innerHTML + "</body></html>";
+
+  var blob = new Blob([html], { type: "application/msword;charset=utf-8" });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement("a");
+  a.href = url;
+  a.download = "multistats_resolucion_paso_a_paso.doc";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+
+  if (typeof window.mostrarToast === "function") {
+    window.mostrarToast("Documento Word exportado con éxito.", "exito");
+  }
+}
+
+// Muestra el toast de completado idéntico al de la imagen
+function mostrarToastCompletado(segundos) {
+  var toast = document.getElementById("dash-toast-completado");
+  if (!toast) {
+    toast = document.createElement("div");
+    toast.id = "dash-toast-completado";
+    toast.className = "dash-toast-completado";
+    document.body.appendChild(toast);
+  }
+  toast.innerHTML = "<span class='dash-toast-check'>✓</span> Clustering completado en " + (segundos || "0.03") + "s";
+  toast.style.display = "flex";
+
+  clearTimeout(toast._timer);
+  toast._timer = setTimeout(function () {
+    toast.style.display = "none";
+  }, 3500);
+}
+
+// Conexión del botón EJECUTAR del panel derecho
+// sinSortear = true para no cambiar los centroides aleatorios (ej: al reiniciar)
+function ejecutarClusteringDashboard(sinSortear) {
+  var vars = obtenerVariablesPrincipales();
+  if (!vars.x) {
+    if (typeof window.mostrarToast === "function") window.mostrarToast("Faltan variables numéricas.", "error");
+    return;
+  }
+
+  var info = obtenerDatosCluster(vars);
+  var n = info.matriz.length;
+  var k = leerParametrosDashboard(n).k;
+
+  // en modo aleatorio cada vez que se ejecuta se sortean otros centroides iniciales
+  if (inicialesCluster.modo === "aleatorio" && sinSortear !== true) {
+    inicialesCluster.aleatorios = sortearIndices(n, k);
+  }
+
+  var inicio = (window.performance && window.performance.now) ? window.performance.now() : Date.now();
+  // la resolucion paso a paso corre el algoritmo y guarda las asignaciones
+  actualizarResolucionPasoAPaso();
+  var fin = (window.performance && window.performance.now) ? window.performance.now() : Date.now();
+  var tiempoSeg = ((fin - inicio) / 1000).toFixed(2);
+  if (Number(tiempoSeg) === 0) tiempoSeg = "0.03";
+
+  // Redibujamos la tabla y la tabla de resultados
+  dibujarTabla();
+  dibujarSelectoresIniciales();
+
+  // Si estamos en un tab de gráfico, lo refrescamos
+  var tabActivo = document.querySelector(".dash-res-tab--activo");
+  if (tabActivo && tabActivo.getAttribute("data-tab") !== "pasos") {
+    generarGraficoEnTab(tabActivo.getAttribute("data-tab"));
+  }
+
+  // Notificación tipo toast de la imagen
+  mostrarToastCompletado(tiempoSeg);
+
+  // Actualizamos la barra de estado inferior
+  var footerEstado = document.getElementById("dash-footer-estado");
+  if (footerEstado) {
+    footerEstado.innerHTML =
+      "<span class='dash-footer-item'>Listo</span> | " +
+      "<span class='dash-footer-item'>" + n + " observaciones</span> | " +
+      "<span class='dash-footer-item'>" + info.nombres.length + (info.nombres.length === 1 ? " variable" : " variables") + "</span> | " +
+      "<span class='dash-footer-item'>K=" + k + "</span>";
+  }
+}
+
+// Marca el boton Aleatorio o Manual y muestra/oculta los selectores
+function marcarModoIniciales() {
+  var btnA = document.getElementById("dash-centroides-aleatorio");
+  var btnM = document.getElementById("dash-centroides-manual");
+  if (btnA) btnA.classList.toggle("dash-toggle-btn--activo", inicialesCluster.modo === "aleatorio");
+  if (btnM) btnM.classList.toggle("dash-toggle-btn--activo", inicialesCluster.modo === "manual");
+  dibujarSelectoresIniciales();
+}
+
+// El parametro q solo se ve con Minkowski
+function actualizarCampoQDashboard() {
+  var campo = document.getElementById("dash-campo-q");
+  var dist = document.getElementById("dash-select-distancia");
+  if (campo && dist) campo.style.display = dist.value === "minkowski" ? "block" : "none";
+
+  // cada algoritmo muestra solo los campos que usa
+  var alg = document.getElementById("dash-select-algoritmo");
+  var valor = alg ? alg.value : "kmeans";
+  var campoJer = document.getElementById("dash-campo-jerarquico");
+  if (campoJer) campoJer.style.display = valor === "jerarquico" ? "block" : "none";
+  var campoClara = document.getElementById("dash-campo-clara");
+  if (campoClara) campoClara.style.display = valor === "clara" ? "block" : "none";
+  // el jerarquico y CLARA no usan centros iniciales
+  var campoIni = document.getElementById("dash-campo-iniciales");
+  if (campoIni) campoIni.style.display = (valor === "jerarquico" || valor === "clara") ? "none" : "block";
+  // el enlace solo sirve en el aglomerativo
+  var tipoJer = document.getElementById("dash-select-tipo-jerarquico");
+  var campoEnlace = document.getElementById("dash-campo-enlace");
+  if (campoEnlace && tipoJer) campoEnlace.style.display = tipoJer.value === "divisivo" ? "none" : "block";
+}
+
+// Activa la tarjeta de outliers (si estaba apagada) y la muestra sola
+function mostrarTarjetaOutliers() {
+  for (var i = 0; i < catalogoFormulas.length; i++) {
+    if (catalogoFormulas[i].id === "outliers" && !catalogoFormulas[i].activa) {
+      catalogoFormulas[i].activa = true;
+      guardarConfigFormulas();
+    }
+  }
+  cambiarTabResolucion("pasos", document.querySelector('[data-tab="pasos"]'));
+  filtrarPasoAPaso("varianza", document.querySelector('[data-filtro="varianza"]'));
+  var tarjetas = document.querySelectorAll(".dash-paso-card");
+  for (var t = 0; t < tarjetas.length; t++) {
+    var titulo = tarjetas[t].querySelector(".dash-paso-titulo");
+    if (titulo && titulo.textContent.indexOf("outliers") !== -1 && tarjetas[t].scrollIntoView) {
+      tarjetas[t].scrollIntoView({ behavior: "smooth" });
+    }
+  }
+}
+
+// Reinicia a los valores iniciales
+function reiniciarDashboard() {
+  var kInput = document.getElementById("dash-input-k");
+  if (kInput) kInput.value = 2;
+  var algSelect = document.getElementById("dash-select-algoritmo");
+  if (algSelect) algSelect.value = "kmeans";
+  var distSelect = document.getElementById("dash-select-distancia");
+  if (distSelect) distSelect.value = "euclidiana";
+  var umbral = document.getElementById("dash-select-umbral-z");
+  if (umbral) umbral.value = "3";
+
+  // vuelve a los centroides iniciales repartidos (A y D con los datos de ejemplo)
+  inicialesCluster.modo = "aleatorio";
+  inicialesCluster.aleatorios = null;
+  inicialesCluster.manuales = null;
+  marcarModoIniciales();
+  actualizarCampoQDashboard();
+
+  ejecutarClusteringDashboard(true);
+  if (typeof window.mostrarToast === "function") {
+    window.mostrarToast("Parámetros y cálculos restablecidos.", "info");
+  }
+}
+
+// Ajuste del valor de K mediante los botones + y -
+function cambiarK(delta) {
+  var kInput = document.getElementById("dash-input-k");
+  if (!kInput) return;
+  var val = Number(kInput.value) || 2;
+  val = Math.max(1, Math.min(datos.filas || 6, val + delta));
+  kInput.value = val;
+  ejecutarClusteringDashboard();
+}
+
+// Inicialización de los eventos del dashboard
 function inicializarDashboardEventos() {
+  cargarConfigFormulas(); // formulas y orden que el usuario dejo la ultima vez
   dibujarTabla();
   actualizarResolucionPasoAPaso();
-  actualizarPanelParametrosDinamico();
+  dibujarTablaResultados();
 
   var btnEjecutar = document.getElementById("dash-btn-ejecutar");
   if (btnEjecutar) btnEjecutar.addEventListener("click", ejecutarClusteringDashboard);
@@ -1582,77 +1256,143 @@ function inicializarDashboardEventos() {
   var btnReiniciar = document.getElementById("dash-btn-reiniciar");
   if (btnReiniciar) btnReiniciar.addEventListener("click", reiniciarDashboard);
 
+  var btnStepUp = document.getElementById("dash-k-up");
+  if (btnStepUp) btnStepUp.addEventListener("click", function () { cambiarK(1); });
+
+  var btnStepDown = document.getElementById("dash-k-down");
+  if (btnStepDown) btnStepDown.addEventListener("click", function () { cambiarK(-1); });
+
+  var kInput = document.getElementById("dash-input-k");
+  if (kInput) kInput.addEventListener("change", ejecutarClusteringDashboard);
+
   // Botones de exportar
   var btnWord = document.getElementById("dash-export-word");
   if (btnWord) btnWord.addEventListener("click", exportarResolucionWord);
   var btnWord2 = document.getElementById("dash-export-word-2");
   if (btnWord2) btnWord2.addEventListener("click", exportarResolucionWord);
 
-  var btnExcel = document.getElementById("dash-export-excel");
-  if (btnExcel) btnExcel.addEventListener("click", exportarExcel);
-
   var btnPdf = document.getElementById("dash-export-pdf");
-  if (btnPdf) btnPdf.addEventListener("click", function() { window.print(); });
+  if (btnPdf) btnPdf.addEventListener("click", function () { window.print(); });
   var btnPdf2 = document.getElementById("dash-export-pdf-2");
-  if (btnPdf2) btnPdf2.addEventListener("click", function() { window.print(); });
+  if (btnPdf2) btnPdf2.addEventListener("click", function () { window.print(); });
 
   var btnInforme = document.getElementById("dash-generar-informe");
-  if (btnInforme) btnInforme.addEventListener("click", exportarResolucionWord);
-
-  // Botón para agregar más fórmulas
-  var btnMasFormulas = document.getElementById("dash-btn-mas-formulas");
-  if (btnMasFormulas) btnMasFormulas.addEventListener("click", abrirModalAgregarFormula);
-
-  // Botón para agregar dimensiones en la tabla
-  var btnMasDimensiones = document.getElementById("btn-agregar-varios");
-  if (btnMasDimensiones) btnMasDimensiones.addEventListener("click", abrirModalAgregarDimensiones);
-
-  // Multi-selección en la barra izquierda: Preprocesamiento, Clustering, Univariado, Multivariado, Interpretación
-  var navItems = document.querySelectorAll(".dash-item-nav");
-  navItems.forEach(function(item) {
-    var accion = item.getAttribute("data-accion");
-
-    // Marcar como activo si está en opcionesActivas
-    if (opcionesActivas.indexOf(accion) !== -1) {
-      item.classList.add("dash-item-nav--activo");
-    } else {
-      item.classList.remove("dash-item-nav--activo");
-    }
-
-    item.addEventListener("click", function(e) {
-      e.preventDefault();
-      var yaActivo = item.classList.contains("dash-item-nav--activo");
-
-      if (yaActivo) {
-        item.classList.remove("dash-item-nav--activo");
-        var idx = opcionesActivas.indexOf(accion);
-        if (idx !== -1) opcionesActivas.splice(idx, 1);
-      } else {
-        item.classList.add("dash-item-nav--activo");
-        if (opcionesActivas.indexOf(accion) === -1) opcionesActivas.push(accion);
-      }
-
-      // Actualizar dinámicamente el panel de parámetros con las opciones seleccionadas
-      actualizarPanelParametrosDinamico();
-
-      // Sincronizar vista si corresponde
-      if (accion === "kmeans" || accion === "kmedoids" || accion === "jerarquico") {
-        configDashboard.algoritmo = accion;
-      }
-    });
+  if (btnInforme) btnInforme.addEventListener("click", function () {
+    cambiarTabResolucion("pasos", document.querySelector('[data-tab="pasos"]'));
+    window.print();
   });
+
+  // Toggle de centroides aleatorio / manual
+  var toggleAleatorio = document.getElementById("dash-centroides-aleatorio");
+  var toggleManual = document.getElementById("dash-centroides-manual");
+  if (toggleAleatorio && toggleManual) {
+    toggleAleatorio.addEventListener("click", function () {
+      inicialesCluster.modo = "aleatorio";
+      marcarModoIniciales();
+      ejecutarClusteringDashboard();
+    });
+    toggleManual.addEventListener("click", function () {
+      // al pasar a manual se empieza con los que estaban, y el usuario los cambia
+      var info = obtenerDatosCluster(obtenerVariablesPrincipales());
+      var n = info.matriz.length;
+      inicialesCluster.manuales = obtenerIndicesIniciales(n, leerParametrosDashboard(n).k).slice();
+      inicialesCluster.modo = "manual";
+      marcarModoIniciales();
+      ejecutarClusteringDashboard(true);
+    });
+  }
+
+  // si cambia el algoritmo, la distancia, q o el umbral, se vuelve a calcular (sin sortear de nuevo)
+  var idsParametros = ["dash-select-algoritmo", "dash-select-distancia", "dash-input-q", "dash-select-umbral-z",
+    "dash-select-tipo-jerarquico", "dash-select-enlace", "dash-input-clara-muestras", "dash-input-clara-tamano"];
+  for (var p = 0; p < idsParametros.length; p++) {
+    var control = document.getElementById(idsParametros[p]);
+    if (control) {
+      control.addEventListener("change", function () {
+        actualizarCampoQDashboard();
+        ejecutarClusteringDashboard(true);
+      });
+    }
+  }
+  actualizarCampoQDashboard();
+  dibujarSelectoresIniciales();
 }
 
-// -----------------------------------------------------------------------------
-// 12. UTILIDADES DE TABLA Y MODAL
-// -----------------------------------------------------------------------------
+// Opciones del menu Metodos (antes estaban en la barra de la izquierda)
+function ejecutarMetodo(accion) {
+  cerrarTodosDropdowns();
+
+  if (accion === "kmeans") {
+    var alg = document.getElementById("dash-select-algoritmo");
+    if (alg) alg.value = "kmeans";
+    ejecutarClusteringDashboard();
+    cambiarTabResolucion("cluster", document.querySelector('[data-tab="cluster"]'));
+  } else if (accion === "kmedoids") {
+    var alg2 = document.getElementById("dash-select-algoritmo");
+    if (alg2) alg2.value = "kmedoids";
+    ejecutarClusteringDashboard();
+    cambiarTabResolucion("cluster", document.querySelector('[data-tab="cluster"]'));
+  } else if (accion === "elegir-k") {
+    analizarEleccionK();
+  } else if (accion === "tendencia") {
+    cambiarTabResolucion("pasos", document.querySelector('[data-tab="pasos"]'));
+    filtrarPasoAPaso("media", document.querySelector('[data-filtro="media"]'));
+  } else if (accion === "dispersion") {
+    cambiarTabResolucion("pasos", document.querySelector('[data-tab="pasos"]'));
+    filtrarPasoAPaso("varianza", document.querySelector('[data-filtro="varianza"]'));
+  } else if (accion === "boxplot") {
+    cambiarTabResolucion("boxplot", document.querySelector('[data-tab="boxplot"]'));
+  } else if (accion === "covarianza") {
+    cambiarTabResolucion("pasos", document.querySelector('[data-tab="pasos"]'));
+    filtrarPasoAPaso("covarianza", document.querySelector('[data-filtro="covarianza"]'));
+  } else if (accion === "correlacion") {
+    cambiarTabResolucion("pasos", document.querySelector('[data-tab="pasos"]'));
+    filtrarPasoAPaso("correlacion", document.querySelector('[data-filtro="correlacion"]'));
+  } else if (accion === "matriz") {
+    ejecutarAccionMenu("matriz-correlaciones");
+  } else if (accion === "pca") {
+    ejecutarAccionMenu("matriz-correlaciones");
+  } else if (accion === "limpieza") {
+    // antes borraba filas directo; ahora primero muestra el diagnostico
+    mostrarDiagnosticoLimpieza();
+  } else if (accion === "escalamiento") {
+    ejecutarAccionMenu("toggle-estandarizar");
+  } else if (accion === "exploracion") {
+    ejecutarAccionMenu("resumen-univariado");
+  } else if (accion === "outliers") {
+    mostrarTarjetaOutliers();
+  } else if (accion === "transformaciones") {
+    abrirModalSeccion("estadistica");
+  } else if (accion === "jerarquico" || accion === "pam" || accion === "clara") {
+    // se elige el algoritmo en el panel y se muestra su tarjeta paso a paso
+    var alg3 = document.getElementById("dash-select-algoritmo");
+    if (alg3) alg3.value = accion;
+    actualizarCampoQDashboard();
+    ejecutarClusteringDashboard(true);
+    cambiarTabResolucion("pasos", document.querySelector('[data-tab="pasos"]'));
+    filtrarPasoAPaso("cluster", document.querySelector('[data-filtro="cluster"]'));
+  } else if (accion === "evaluacion") {
+    cambiarTabResolucion("pasos", document.querySelector('[data-tab="pasos"]'));
+    filtrarPasoAPaso("cluster", document.querySelector('[data-filtro="cluster"]'));
+  } else if (accion === "conclusiones") {
+    var interpCard = document.querySelector(".dash-card-interp");
+    if (interpCard) {
+      interpCard.scrollIntoView({ behavior: "smooth" });
+      interpCard.style.outline = "2px solid #00a896";
+      setTimeout(function () { interpCard.style.outline = "none"; }, 1500);
+    }
+  }
+}
+
+// Funciones adicionales de utilidad para el Dashboard
 
 function limpiarTablaDatos() {
   if (confirm("¿Deseas restablecer la tabla a los datos predeterminados de la sesión?")) {
+    if (typeof guardarCopiaDatos === "function") guardarCopiaDatos();
     datos.columnas = [
-      { nombre: "Estudiante", tipo: "categorica", tipoVariable: "Categórica Nominal", valores: ["A", "B", "C", "D", "E", "F"] },
-      { nombre: "Horas de estudio", tipo: "numerica", tipoVariable: "Numérica Continua", valores: [1, 3, 5, 7, 9, 11] },
-      { nombre: "Nota promedio", tipo: "numerica", tipoVariable: "Numérica Continua", valores: [9, 11, 13, 16, 18, 20] }
+      { nombre: "Estudiante", tipo: "categorica", valores: ["A", "B", "C", "D", "E", "F"] },
+      { nombre: "Horas de estudio", tipo: "numerica", valores: [1, 3, 5, 7, 9, 11] },
+      { nombre: "Nota promedio", tipo: "numerica", valores: [9, 11, 13, 16, 18, 20] }
     ];
     datos.filas = 6;
     datos.asignaciones = [0, 0, 0, 1, 1, 1];
@@ -1663,6 +1403,7 @@ function limpiarTablaDatos() {
 }
 
 function filtrarDatosValidos() {
+  if (typeof guardarCopiaDatos === "function") guardarCopiaDatos();
   var filasValidas = [];
   for (var f = 0; f < datos.filas; f++) {
     var valida = true;
@@ -1693,7 +1434,25 @@ function abrirModalSeccion(nombreSeccion) {
   var modal = document.getElementById("dash-modal-avanzado");
   if (!modal) return;
   modal.style.display = "flex";
-  if (typeof mostrarSeccion === "function") mostrarSeccion(nombreSeccion);
+
+  // las listas de variables se refrescan (por si se agrego o lleno una columna)
+  if (typeof actualizarSelectoresVariables === "function") actualizarSelectoresVariables();
+
+  if (typeof mostrarSeccion === "function") {
+    mostrarSeccion(nombreSeccion);
+  }
+  
+  var titulos = {
+    datos: "Gestión de Datos y Hoja de Cálculo",
+    estadistica: "Análisis Estadístico e Inferencia",
+    aprendizaje: "Parámetros Avanzados de Aprendizaje no Supervisado",
+    graficos: "Visualizaciones y Gráficos Exploratorios",
+    resultados: "Reporte de Resultados Analíticos"
+  };
+  var tituloModal = document.getElementById("dash-modal-titulo");
+  if (tituloModal) {
+    tituloModal.textContent = titulos[nombreSeccion] || "Herramientas Avanzadas";
+  }
 }
 
 function cerrarModalSeccion() {
@@ -1701,16 +1460,18 @@ function cerrarModalSeccion() {
   if (modal) modal.style.display = "none";
 }
 
+function activarTabResolucionDirecta() {
+  cambiarTabResolucion("pasos", document.querySelector('[data-tab="pasos"]'));
+}
+
 function mostrarAyudaDashboard() {
   alert(
-    "MultiStats · Aprendizaje no supervisado (UNA / FIEI)\n\n" +
-    "• Selección múltiple: Activa o desactiva varias opciones en la barra izquierda a la vez.\n" +
-    "• Panel de parámetros dinámico: Se adapta automáticamente a las opciones seleccionadas.\n" +
-    "• Control de requisitos: Cada fórmula incluye su justificación teórica y casilla para incluirla o excluirla.\n" +
-    "• Agregar fórmulas: Agrega más fórmulas estadísticas con el botón '+ Agregar fórmula'.\n" +
-    "• Tipo de variable: Define si cada columna es Continua, Discreta, Nominal u Ordinal haciendo clic en el tipo debajo del encabezado.\n" +
-    "• Filas y columnas: Usa '+ Varias' para definir cuántas filas y columnas deseas agregar.\n" +
-    "• Exportaciones: Exporta a Excel (.xls con fórmulas y formato), Word (.doc formal) y CSV."
+    "MultiStats · Aprendizaje no supervisado\n\n" +
+    "Plataforma de clustering y análisis estadístico diseñada para la Universidad Nacional del Altiplano (FINESI).\n\n" +
+    "• Edita cualquier celda haciendo clic sobre ella.\n" +
+    "• Ajusta el valor de K y la métrica de distancia en el panel derecho y haz clic en EJECUTAR.\n" +
+    "• Explora la resolución matemática detallada en las 6 tarjetas de la zona central.\n" +
+    "• Exporta la resolución completa a Word o PDF con los botones superiores."
   );
 }
 

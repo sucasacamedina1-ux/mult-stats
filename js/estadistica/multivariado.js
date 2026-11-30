@@ -104,3 +104,65 @@ function interpretarCorrelacion(r) {
   else intensidad = "muy débil o nula";
   return "Correlación " + direccion + " " + intensidad + " (r = " + formatearNumero(r, 4) + ").";
 }
+// Correlacion de Spearman
+// Se reemplaza cada valor por su rango (1 = el menor). Si hay empates, se les da el rango promedio.
+// Despues es la correlacion de Pearson pero calculada con los rangos.
+function rangosPromedio(valores) {
+  var orden = [];
+  for (var i = 0; i < valores.length; i++) orden.push({ valor: valores[i], pos: i });
+  orden.sort(function (a, b) { return a.valor - b.valor; });
+
+  var rangos = [];
+  for (var r = 0; r < valores.length; r++) rangos.push(0);
+  var j = 0;
+  while (j < orden.length) {
+    // grupo de valores iguales
+    var k = j;
+    while (k + 1 < orden.length && orden[k + 1].valor === orden[j].valor) k++;
+    var promedio = (j + 1 + k + 1) / 2;
+    for (var m = j; m <= k; m++) rangos[orden[m].pos] = promedio;
+    j = k + 1;
+  }
+  return rangos;
+}
+
+function correlacionSpearman(x, y) {
+  if (x.length !== y.length || x.length < 2) return null;
+  return correlacionPearson(rangosPromedio(x), rangosPromedio(y));
+}
+
+// Matriz de correlaciones de Spearman (cada par con sus filas completas)
+function matrizSpearman(columnas) {
+  var k = columnas.length;
+  var matriz = [];
+  for (var i = 0; i < k; i++) {
+    matriz.push([]);
+    for (var j = 0; j < k; j++) {
+      if (i === j) {
+        matriz[i].push(1);
+      } else {
+        var pares = paresValidos(columnas[i], columnas[j]);
+        matriz[i].push(pares.n >= 2 ? correlacionSpearman(pares.x, pares.y) : null);
+      }
+    }
+  }
+  return matriz;
+}
+
+// Matriz de covarianzas poblacional (divisor n)
+function matrizCovarianzasPoblacional(columnas) {
+  var k = columnas.length;
+  var matriz = [];
+  for (var i = 0; i < k; i++) {
+    matriz.push([]);
+    for (var j = 0; j < k; j++) {
+      if (i === j) {
+        matriz[i].push(varianzaPoblacional(valoresNumericosValidos(columnas[i].valores)));
+      } else {
+        var pares = paresValidos(columnas[i], columnas[j]);
+        matriz[i].push(pares.n >= 1 ? covarianzaPoblacional(pares.x, pares.y) : null);
+      }
+    }
+  }
+  return matriz;
+}

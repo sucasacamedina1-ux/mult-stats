@@ -1,13 +1,11 @@
 // Presentación de resultados en el panel
 
-// =============================================================================
 // NOTIFICACIONES (toasts) — P6
 // Uso desde cualquier parte:
 //   mostrarToast("Datos importados con éxito (25 filas)", "exito");
 //   mostrarToast("Selecciona al menos 2 variables", "error");
 // Tipos: "exito", "error", "info" (por defecto) y "aviso".
 // Si una rama aún no tiene esta función: window.mostrarToast?.(mensaje, tipo)
-// =============================================================================
 
 var RES_TOAST_MAXIMO = 3;
 var RES_TOAST_DURACION = 4000;
@@ -229,7 +227,7 @@ function esTextoNumerico(texto) {
   return /^\s*([-+−]?(\d+([.,]\d+)?|[.,]\d+)(e[-+]?\d+)?\s*%?|—)\s*$/i.test(String(texto));
 }
 
-// === TARJETAS KPI, DECISIÓN E INTERPRETACIÓN (P6) ===
+// TARJETAS KPI, DECISIÓN E INTERPRETACIÓN (P6)
 
 // Iconos de las tarjetas KPI (trazos SVG de 24×24)
 var RES_ICONOS = {
@@ -339,7 +337,7 @@ function mostrarGrafico(svg) {
   panel.appendChild(svg);
 }
 
-// === UNIVARIADO ===
+// UNIVARIADO
 
 function mostrarResumenUnivariado(nombreVariable, resumen) {
   limpiarResultados();
@@ -424,13 +422,23 @@ function mostrarTablaIntervalos(nombreVariable, tabla) {
   limpiarResultados();
   mostrarTituloResultado("Tabla de frecuencias por intervalos: " + nombreVariable);
   mostrarParrafo("Total de observaciones: " + tabla.total);
-  mostrarParrafo("Número de intervalos: " + tabla.numIntervalos + " | Amplitud: " + formatearNumero(tabla.amplitud));
+  var textoAmplitud = tabla.amplitud === null ? "variable (cada intervalo tiene su ancho)" : formatearNumero(tabla.amplitud);
+  mostrarParrafo("Número de intervalos: " + tabla.numIntervalos + " | Amplitud: " + textoAmplitud);
+  if (tabla.personalizados) {
+    mostrarParrafo("Intervalos definidos por el usuario.");
+  }
+  if (tabla.fueraDeRango > 0) {
+    mostrarAdvertencia(tabla.fueraDeRango + (tabla.fueraDeRango === 1 ? " dato quedó" : " datos quedaron") +
+      " fuera de los límites que escribiste y no se cuentan en la tabla.");
+  }
 
   var encabezados = ["Intervalo", "Marca de clase", "Frec. absoluta", "Frec. relativa", "Frec. porcentual (%)", "Frec. acumulada"];
   var filas = [];
   for (var i = 0; i < tabla.intervalos.length; i++) {
     var it = tabla.intervalos[i];
-    var intervaloTexto = "[" + formatearNumero(it.limiteInferior, 2) + ", " + formatearNumero(it.limiteSuperior, 2) + ")";
+    // el ultimo intervalo es cerrado porque incluye al valor maximo
+    var cierre = (i === tabla.intervalos.length - 1) ? "]" : ")";
+    var intervaloTexto = "[" + formatearNumero(it.limiteInferior, 2) + ", " + formatearNumero(it.limiteSuperior, 2) + cierre;
     filas.push([
       intervaloTexto,
       formatearNumero(it.marcaClase, 2),
@@ -452,7 +460,7 @@ function mostrarTablaIntervalos(nombreVariable, tabla) {
   ]);
 }
 
-// === MULTIVARIADO ===
+// MULTIVARIADO
 
 function mostrarCovarianzaCorrelacion(nombreX, nombreY, pares, covM, covP, r) {
   limpiarResultados();
@@ -493,7 +501,7 @@ function mostrarMatriz(titulo, nombres, matriz) {
   mostrarTabla(encabezados, filas);
 }
 
-// === REGRESIÓN ===
+// REGRESIÓN
 
 function mostrarRegresionSimple(nombreX, nombreY, reg) {
   limpiarResultados();
@@ -573,7 +581,7 @@ function mostrarRegresionMultiple(nombresX, nombreY, reg) {
     " de la variabilidad de " + nombreY + " (R² ajustado: " + formatearNumero(reg.r2ajustado, 4) + ").");
 }
 
-// === INFERENCIA ===
+// INFERENCIA
 
 function mostrarICMedia(nombre, ic) {
   limpiarResultados();
@@ -694,7 +702,7 @@ function mostrarPruebaPendiente(nombreX, nombreY, res) {
     "No se rechaza H₀: no hay relación lineal significativa entre " + nombreX + " y " + nombreY + ".");
 }
 
-// === CLUSTERING ===
+// CLUSTERING
 
 function mostrarResultadoKmeans(nombresVariables, resultado, estandarizado, config) {
   limpiarResultados();

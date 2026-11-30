@@ -1,6 +1,4 @@
-/* ==========================================================================
-   Estilos del Dashboard MultiStats (Formato UNA / FIEI)
-   ========================================================================== */
+/* Estilos del Dashboard MultiStats (Formato UNA / FINESI) */
 
 /* --- Layout general del dashboard --- */
 body.dashboard-modo {
@@ -1024,97 +1022,576 @@ body.dashboard-modo {
   padding: 16px 20px;
 }
 
-/* ==========================================================================
-   Extensiones del Dashboard: Parámetros Dinámicos, Tipos y Requisitos
-   ========================================================================== */
 
-/* Bloques de parámetros dinámicos */
-.dash-param-bloque {
-  border: 1px solid var(--color-borde, #cfe6e2);
-  border-radius: 6px;
-  padding: 10px;
-  background: #f9fdfc;
+/* --- Barra para agregar filas/columnas y color del encabezado --- */
+.tabla-barra-edicion {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-bottom: 6px;
-}
-
-.dash-param-bloque-titulo {
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: #005953;
-  background: #e6f7f5;
-  padding: 3px 8px;
-  border-radius: 4px;
-  margin: -2px -2px 4px -2px;
-}
-
-.dash-params-vacio {
-  padding: 24px 12px;
-  text-align: center;
-  background: #fbfdfc;
-  border: 1px dashed #cfe6e2;
-  border-radius: 6px;
-}
-
-/* Badge de tipo de variable en encabezado de columna */
-.dash-col-tipo-badge {
-  background: rgba(255, 255, 255, 0.2);
-  color: #ccfbf1;
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  border-radius: 3px;
-  font-size: 9.5px;
-  font-weight: 600;
-  padding: 1px 5px;
-  cursor: pointer;
-  transition: all 150ms ease;
-  line-height: 1.2;
-}
-
-.dash-col-tipo-badge:hover {
-  background: #ffffff;
-  color: #005953;
-}
-
-/* Tarjetas de fórmulas y requisitos */
-.dash-paso-desc-sub {
-  font-size: 10.5px;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+  font-size: 12px;
   color: #4a6b66;
-  margin-top: 1px;
 }
 
-.dash-paso-check-box {
+.tabla-barra-campo {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+}
+
+.tabla-barra-campo input[type="number"] {
+  width: 56px;
+  padding: 3px 6px;
+  border: 1px solid var(--color-borde, #cfe6e2);
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+.tabla-barra-color {
+  margin-left: auto;
+}
+
+.tabla-barra-color input[type="color"] {
+  width: 32px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--color-borde, #cfe6e2);
+  border-radius: 4px;
+  cursor: pointer;
+  background: none;
+}
+
+/* --- Tabla de resultados del agrupamiento (aparte de los datos) --- */
+.tabla-nota {
   font-size: 11px;
+  color: #6f928d;
+}
+
+.tabla-resultados-resumen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 8px;
+}
+
+.dash-cluster-pill--4 {
+  background: #f3e8ff;
+  color: #7e22ce;
+}
+
+.dash-cluster-pill--5 {
+  background: #ffe4e6;
+  color: #be123c;
+}
+
+/* --- Descripción de cada fórmula en las tarjetas --- */
+.dash-paso-desc {
+  font-size: 11px;
+  color: #6f928d;
+  font-style: italic;
+  line-height: 1.4;
+}
+
+/* --- Panel de control de fórmulas --- */
+.dash-panel-formulas {
+  border: 1px solid var(--color-borde, #cfe6e2);
+  border-radius: 6px;
+  background: #f9fdfc;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  font-size: 12px;
+  color: #24423e;
+}
+
+.formulas-cabecera {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: #005953;
+}
+
+.formulas-contador {
+  background: #e0f2f1;
+  color: #005953;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.formulas-variables {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.formulas-variables select {
+  margin-left: 4px;
+  padding: 2px 4px;
+  border: 1px solid var(--color-borde, #cfe6e2);
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+.formulas-ayuda {
+  margin: 8px 0 6px;
+  font-size: 11px;
+  color: #6f928d;
+}
+
+.formulas-lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.formulas-item {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+  padding: 6px 4px;
+  border-bottom: 1px solid #e3f2ef;
+}
+
+.formulas-item--apagada {
+  opacity: 0.55;
+}
+
+.formulas-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.formulas-nombre {
+  font-weight: 600;
+}
+
+.formulas-mover {
+  display: flex;
+  gap: 2px;
+}
+
+.formulas-mover button {
+  border: 1px solid var(--color-borde, #cfe6e2);
+  background: #ffffff;
+  color: #005953;
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.formulas-mover button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.formulas-codigo {
+  grid-column: 1 / -1;
+  font-family: 'Courier New', Courier, monospace;
+  font-size: 11px;
+  color: #4a6b66;
+  word-break: break-word;
+}
+
+.formulas-desc {
+  grid-column: 1 / -1;
+  font-size: 11px;
+  color: #6f928d;
+}
+
+.formulas-botones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+/* nota debajo de los campos de intervalos */
+.est-nota {
+  font-size: 11px;
+  color: #6f928d;
+  margin: 4px 0 0;
+}
+
+/* tabla.css ponia el encabezado gris claro y no se leian los nombres;
+   aqui se usa el color que elige el usuario */
+#contenedor-tabla .dash-tabla-data thead th {
+  background: var(--color-tabla-head-bg, #005953);
+  color: var(--color-tabla-head-texto, #ffffff);
+}
+
+/* con mas botones en la tabla, en pantallas chicas tienen que bajar de linea */
+.dash-card-header {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dash-card-botones {
+  flex-wrap: wrap;
+}
+
+.dash-btn-outline {
+  white-space: nowrap;
+}
+
+/* --- Tarjetas anchas (clúster, silueta, outliers) ocupan toda la fila --- */
+.dash-paso-card--ancha {
+  grid-column: 1 / -1;
+}
+
+/* tablas dentro del paso a paso */
+.paso-tabla {
+  border-collapse: collapse;
+  margin: 4px 0 6px;
+  font-size: 11px;
+  min-width: 260px;
+}
+
+.paso-tabla th {
+  background: #e0f2f1;
   color: #005953;
   font-weight: 600;
-  cursor: pointer;
-  user-select: none;
-  background: #e6f7f5;
-  padding: 3px 7px;
-  border-radius: 4px;
-  border: 1px solid #b2dfdb;
-  transition: background 150ms ease;
+  padding: 3px 8px;
+  text-align: center;
+  border: 1px solid #cfe6e2;
 }
 
-.dash-paso-check-box:hover {
-  background: #b2dfdb;
+.paso-tabla td {
+  padding: 2px 8px;
+  border: 1px solid #e3f2ef;
+  text-align: center;
 }
 
-.dash-paso-justificacion {
-  font-size: 11px;
+/* la distancia menor (la que decide el grupo) */
+.paso-tabla td.paso-menor {
+  background: #ecfdf5;
   color: #047857;
-  background: #f0fdf4;
-  border-left: 3px solid #10b981;
-  padding: 4px 8px;
-  margin: 4px 0 8px;
-  border-radius: 0 4px 4px 0;
-  line-height: 1.35;
+  font-weight: 700;
 }
 
+.paso-tabla tr.paso-fila-atipica td {
+  background: #fef3c7;
+  color: #92400e;
+}
 
+.dash-paso-card--ancha .dash-paso-cuerpo {
+  overflow-x: auto;
+}
+
+.paso-iter {
+  margin-top: 8px;
+  padding: 2px 8px;
+  background: #005953;
+  color: #ffffff;
+  font-weight: 700;
+  border-radius: 3px;
+  display: inline-block;
+}
+
+.paso-linea {
+  font-family: 'Courier New', Courier, monospace;
+  font-size: 11px;
+}
+
+.paso-sangria {
+  padding-left: 14px;
+}
+
+.paso-elegido {
+  color: #047857;
+  font-weight: 700;
+}
+
+.paso-fin {
+  color: #047857;
+  font-weight: 700;
+  margin-top: 4px;
+}
+
+.paso-nota {
+  color: #6f928d;
+  font-size: 11px;
+  font-style: italic;
+}
+
+/* --- Selectores de centroides manuales --- */
+.dash-iniciales-manual {
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dash-iniciales-ayuda {
+  font-size: 11px;
+  color: #6f928d;
+  margin: 0;
+}
+
+.dash-iniciales-fila {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #005953;
+}
+
+.dash-iniciales-fila select {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 4px;
+  border: 1px solid var(--color-borde, #cfe6e2);
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+/* botones dentro del reporte de limpieza */
+.res-botones-limpieza {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+/* --- Sin barra izquierda: ahora son 2 columnas (contenido + panel derecho) --- */
+.dash-cuerpo {
+  grid-template-columns: 1fr 280px;
+}
+
+@media (max-width: 1100px) {
+  .dash-cuerpo {
+    grid-template-columns: 1fr 240px;
+  }
+}
+
+@media (max-width: 900px) {
+  .dash-cuerpo {
+    grid-template-columns: 1fr;
+  }
+  /* el menu de arriba ahora es la unica forma de llegar a los metodos, no se oculta */
+  .dash-header-centro {
+    display: flex;
+    flex-wrap: wrap; /* con scroll los menus desplegables se cortarian */
+    max-width: 100%;
+  }
+}
+
+/* --- Menú Métodos (lo que antes era la barra izquierda) --- */
+.dash-dropdown--metodos {
+  min-width: 270px;
+  max-height: 75vh;
+  overflow-y: auto;
+}
+
+.dash-dropdown-grupo {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #005953;
+  padding: 6px 12px 2px;
+}
+
+.dash-dropdown-link small {
+  display: block;
+  font-size: 10.5px;
+  color: #6f928d;
+  font-weight: 400;
+}
+
+/* casillas de variables en el panel de formulas */
+.formulas-etiqueta {
+  font-weight: 600;
+  color: #005953;
+}
+
+.formulas-var-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+/* las tablas de las tarjetas (matrices, Z) no se aprietan: se desplazan si no entran */
+.dash-paso-cuerpo {
+  overflow-x: auto;
+}
+
+.paso-tabla td,
+.paso-tabla th {
+  white-space: nowrap;
+}
+
+/* que una tabla ancha no estire la cuadricula: la tarjeta se desplaza por dentro */
+.dash-pasos-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.dash-paso-card {
+  min-width: 0;
+}
+
+@media (max-width: 1100px) {
+  .dash-pasos-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .dash-pasos-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* --- Dendrograma (clustering jerárquico) --- */
+.dend-contenedor {
+  overflow-x: auto;
+  margin: 4px 0 6px;
+}
+
+.dend-svg {
+  display: block;
+  max-width: none;
+}
+
+.dend-lineas line {
+  stroke: #005953;
+  stroke-width: 1.6;
+}
+
+.dend-eje {
+  stroke: #9fbcb7;
+  stroke-width: 1;
+}
+
+.dend-corte {
+  stroke: #be123c;
+  stroke-width: 1.4;
+  stroke-dasharray: 5 4;
+}
+
+.dend-num {
+  font-size: 10px;
+  fill: #6f928d;
+}
+
+.dend-etiqueta {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* fila elegida en las tablas del paso a paso (mejor muestra, corte, mejor intercambio) */
+.paso-tabla tr.paso-fila-elegida td {
+  background: #ecfdf5;
+  color: #047857;
+  font-weight: 700;
+}
+
+.dash-campo select + label,
+.dash-campo input + label,
+#dash-campo-enlace {
+  margin-top: 6px;
+  display: block;
+}
+
+/* en pantallas chicas el encabezado crece para que el menu (que baja de linea) no tape el contenido */
+@media (max-width: 900px) {
+  .dash-header {
+    height: auto;
+    min-height: 56px;
+    flex-wrap: wrap;
+    padding: 6px 12px;
+    row-gap: 4px;
+    position: static; /* si queda fijo arriba tapa media pantalla */
+  }
+  .dash-header-centro {
+    order: 3;
+    width: 100%;
+    gap: 10px;
+  }
+}
+
+/* --- Submenús de Analizar y Gráficos --- */
+.dash-sub {
+  position: relative;
+}
+
+.dash-sub-padre {
+  justify-content: space-between;
+}
+
+.dash-sub-flecha {
+  color: #6f928d;
+  font-size: 11px;
+}
+
+.dash-submenu {
+  display: none;
+  position: absolute;
+  left: 100%;
+  top: -6px;
+  min-width: 220px;
+  max-height: 70vh;
+  overflow-y: auto;
+  background: #ffffff;
+  border: 1px solid #cfe6e2;
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgba(0, 40, 36, 0.18);
+  padding: 6px 0;
+  z-index: 510;
+}
+
+.dash-sub--abierto > .dash-submenu {
+  display: block;
+}
+
+.dash-sub--abierto > .dash-sub-padre {
+  background: #e6f7f5;
+  color: #005953;
+}
+
+/* si no entra a la derecha se abre hacia la izquierda */
+.dash-sub--izquierda > .dash-submenu {
+  left: auto;
+  right: 100%;
+}
+
+.dash-sub-opcion {
+  gap: 4px;
+}
+
+.dash-sub-marca {
+  display: inline-block;
+  width: 16px;
+  color: #047857;
+  font-weight: 700;
+}
+
+.dash-sub-vacio {
+  padding: 7px 14px;
+  font-size: 12px;
+  color: #6f928d;
+}
+
+/* en pantallas chicas el submenu se abre debajo, no al costado */
+@media (max-width: 900px) {
+  .dash-submenu {
+    position: static;
+    box-shadow: none;
+    border: none;
+    border-left: 2px solid #cfe6e2;
+    border-radius: 0;
+    margin-left: 14px;
+    max-height: none;
+  }
+}

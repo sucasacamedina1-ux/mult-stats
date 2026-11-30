@@ -1,11 +1,7 @@
-/* ==========================================================================
-   P6 · Viviana — Panel de resultados, métricas y notificaciones (prefijo .res-)
-   Usa las variables de css/variables.css con valores de respaldo.
-   ========================================================================== */
+/* P6 · Viviana — Panel de resultados, métricas y notificaciones (prefijo .res-)
+   Usa las variables de css/variables.css con valores de respaldo. */
 
-/* ==========================================================================
-   TOASTS (mostrarToast)
-   ========================================================================== */
+/* TOASTS (mostrarToast) */
 .res-toasts {
   position: fixed;
   top: 16px;
@@ -118,9 +114,7 @@
   to { opacity: 0; transform: translateX(24px); }
 }
 
-/* ==========================================================================
-   REPORTE: títulos, párrafos y avisos
-   ========================================================================== */
+/* REPORTE: títulos, párrafos y avisos */
 #panel-resultados .res-titulo {
   margin: 0 0 12px;
   color: var(--color-texto, #1e293b);
@@ -152,9 +146,7 @@
   font-size: 13px;
 }
 
-/* ==========================================================================
-   TARJETAS KPI
-   ========================================================================== */
+/* TARJETAS KPI */
 .res-kpis {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
@@ -221,9 +213,7 @@
   font-size: 11px;
 }
 
-/* ==========================================================================
-   TABLAS DE RESULTADOS
-   ========================================================================== */
+/* TABLAS DE RESULTADOS */
 .res-tabla-contenedor {
   max-width: 100%;
   margin: 8px 0 16px;
@@ -280,9 +270,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ==========================================================================
-   DECISIÓN (badges de H₀) E INTERPRETACIÓN
-   ========================================================================== */
+/* DECISIÓN (badges de H₀) E INTERPRETACIÓN */
 .res-decision {
   display: flex;
   flex-wrap: wrap;
@@ -353,9 +341,7 @@
   font-size: 14px;
 }
 
-/* ==========================================================================
-   ESTADO VACÍO
-   ========================================================================== */
+/* ESTADO VACÍO */
 .res-vacio {
   display: flex;
   flex-direction: column;
@@ -410,9 +396,7 @@
   font-size: 13px;
 }
 
-/* ==========================================================================
-   TABLET
-   ========================================================================== */
+/* TABLET */
 @media (max-width: 800px) {
   .res-kpis {
     grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));

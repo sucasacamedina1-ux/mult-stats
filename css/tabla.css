@@ -1,3 +1,9 @@
+/* P2 · Clyde — Hoja de cálculo y módulo de datos (prefijo .tabla-)
+   Usa las variables de css/variables.css con valores de respaldo.
+   Variables propuestas para P1: --color-superficie-suave (#f1f5f9) y
+   --color-foco (#6366f1). */
+
+/* --- Barra de herramientas --- */
 .tabla-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -42,6 +48,7 @@
   color: var(--color-superficie, #ffffff);
 }
 
+/* Exportar queda a la derecha y más discreto */
 #seccion-datos .tabla-btn--fantasma {
   margin-left: auto;
   border-color: transparent;
@@ -67,6 +74,7 @@
   stroke-linejoin: round;
 }
 
+/* --- Banner de ayuda --- */
 .tabla-ayuda {
   display: flex;
   align-items: flex-start;
@@ -87,6 +95,7 @@
   margin-top: 1px;
 }
 
+/* --- Contenedor con scroll propio (horizontal y vertical) --- */
 #contenedor-tabla {
   max-width: 100%;
   max-height: 65vh;
@@ -114,6 +123,7 @@
   outline-offset: 2px;
 }
 
+/* --- Tabla tipo hoja de cálculo --- */
 #contenedor-tabla .tabla-hoja {
   width: max-content;
   min-width: 100%;
@@ -134,6 +144,7 @@
   background: var(--color-superficie, #ffffff);
 }
 
+/* Encabezados fijos: letras arriba y nombres debajo */
 #contenedor-tabla thead th {
   position: sticky;
   z-index: 2;
@@ -152,9 +163,9 @@
 
 #contenedor-tabla .tabla-nombres th {
   top: 26px;
-  background: var(--color-tabla-head-bg, #005953);  /* los nombres van en blanco */
 }
 
+/* Columna de números de fila fija a la izquierda */
 #contenedor-tabla .tabla-num,
 #contenedor-tabla .tabla-esquina {
   position: sticky;
@@ -176,6 +187,7 @@
   z-index: 3;
 }
 
+/* Nombre de variable editable + botón eliminar columna */
 .tabla-encabezado {
   display: flex;
   align-items: center;
@@ -200,6 +212,7 @@
   border-color: var(--color-borde, #e2e8f0);
 }
 
+/* --- Celdas --- */
 #contenedor-tabla .tabla-celda input {
   display: block;
   width: 100%;
@@ -222,17 +235,20 @@
   outline: none;
 }
 
+/* Foco de celda: borde marcado como en una hoja de cálculo */
 #contenedor-tabla .tabla-celda:focus-within,
 #contenedor-tabla .tabla-encabezado:focus-within {
   outline: 2px solid var(--color-foco, #6366f1);
   outline-offset: -2px;
 }
 
+/* Hover en la fila completa */
 #contenedor-tabla tbody tr:hover td,
 #contenedor-tabla tbody tr:hover .tabla-num {
   background: var(--color-fondo, #f0fdfa);
 }
 
+/* --- Botones de eliminar (fila / columna) --- */
 #contenedor-tabla .tabla-eliminar {
   display: inline-grid;
   place-items: center;
@@ -284,6 +300,7 @@
   border-right: 0;
 }
 
+/* --- Estado vacío --- */
 .tabla-vacio {
   display: flex;
   flex-direction: column;
@@ -342,6 +359,7 @@
   border: 0;
 }
 
+/* --- Tablet --- */
 @media (max-width: 800px) {
   #contenedor-tabla {
     max-height: 55vh;
