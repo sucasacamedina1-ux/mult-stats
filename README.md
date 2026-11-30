@@ -4,9 +4,11 @@
 
 **MultiStats** es una aplicación web para el curso de Aprendizaje no supervisado (UNA Puno · FINESI). Permite cargar datos, hacer análisis estadístico univariado y multivariado, inferencia, regresión y algoritmos de agrupamiento (clustering), mostrando la **resolución paso a paso** de cada cálculo como se hace en clase.
 
+**Abrir el programa en línea:** https://sucasacamedina1-ux.github.io/mult-stats/
+
 ## Ejecución y uso
 
-Abre `index.html` en un navegador moderno (Chrome, Edge, Firefox o Safari). No necesita instalación ni servidor: todos los cálculos se hacen en el navegador con JavaScript.
+Se puede usar directamente desde el enlace de arriba, sin descargar nada. También se puede abrir `index.html` en un navegador moderno (Chrome, Edge, Firefox o Safari). No necesita instalación ni servidor: todos los cálculos se hacen en el navegador con JavaScript.
 
 - Para importar y exportar archivos de Excel se usa la librería SheetJS, que se carga desde internet.
 - Si después de actualizar no se ven los cambios, recarga con `Ctrl + F5`.
