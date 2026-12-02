@@ -1229,6 +1229,136 @@ function dibujarDispersion(x, y, nombreX, nombreY, reg) {
   return crearTarjetaGrafico(svg, "dispersion", titulo, { resumen: resumen, series: series });
 }
 
+// DISPERSIÓN CON VARIAS X a la vez (todas contra la misma Y)
+// series: [{ nombre, x: [...], y: [...], reg }]  · cada X tiene su color, su recta y su R²
+function dibujarDispersionVariasX(series, nombreY, conRecta) {
+  if (series.length === 0) return null;
+  var todasX = [];
+  var todasY = [];
+  for (var s = 0; s < series.length; s++) {
+    todasX = todasX.concat(series[s].x);
+    todasY = todasY.concat(series[s].y);
+  }
+  var rx = extremos(todasX);
+  var ry = extremos(todasY);
+  // las rectas tambien tienen que caber
+  if (conRecta) {
+    var extra = [ry.min, ry.max];
+    for (var s2 = 0; s2 < series.length; s2++) {
+      var r = series[s2].reg;
+      if (!r) continue;
+      var ex = extremos(series[s2].x);
+      extra.push(r.b0 + r.b1 * ex.min, r.b0 + r.b1 * ex.max);
+    }
+    ry = extremos(extra);
+  }
+
+  var nombresX = series.map(function (se) { return se.nombre; });
+  var titulo = "Dispersión: " + nombresX.join(", ") + " vs " + nombreY;
+  var plano = prepararPlanoXY(rx, ry, titulo, nombresX.join(" · "), nombreY);
+  var svg = plano.svg;
+  var leyenda = [];
+  var resumen = [];
+
+  for (var k = 0; k < series.length; k++) {
+    var se = series[k];
+    var color = colorSerie(k);
+    // puntos y recta de la misma X van en un grupo: la leyenda los oculta juntos
+    var g = svgElemento("g", { "class": "graf-puntos", "data-serie": k }, svg);
+    for (var i = 0; i < se.x.length; i++) {
+      marcarInteractivo(dibujarPunto(g, plano.x(se.x[i]), plano.y(se.y[i]), color, i),
+        se.nombre + ": " + formatearDato(se.x[i]) + " · " + nombreY + ": " + formatearDato(se.y[i]), k);
+    }
+    var texto = se.nombre;
+    if (conRecta && se.reg) {
+      var exs = extremos(se.x);
+      var linea = svgLinea(g, plano.x(exs.min), plano.y(se.reg.b0 + se.reg.b1 * exs.min),
+        plano.x(exs.max), plano.y(se.reg.b0 + se.reg.b1 * exs.max), "graf-recta");
+      linea.setAttribute("style", "stroke: " + color);
+      var signo = se.reg.b1 < 0 ? " − " : " + ";
+      var partes = [se.nombre + ":", "Ŷ = " + formatearCoeficiente(se.reg.b0) + signo + formatearCoeficiente(Math.abs(se.reg.b1)) + "·X"];
+      if (se.reg.r2 !== null) partes.push("R² = " + formatearNumero(se.reg.r2, 3));
+      dibujarEtiquetaConFondo(g, plano.area.izquierda + 8, plano.area.arriba + 16 + k * 28, partes, "start", "graf-etiqueta-recta");
+      texto += " (R² = " + formatearNumero(se.reg.r2, 3) + ")";
+    }
+    leyenda.push({ nombre: texto, color: color });
+    resumen.push(se.nombre + ": " + se.x.length + " puntos" + (conRecta && se.reg ? ", R² " + formatearNumero(se.reg.r2, 3) : ""));
+  }
+
+  return crearTarjetaGrafico(svg, "dispersion", titulo, { resumen: resumen.join(" · ") + ".", series: leyenda });
+}
+
+// MATRIZ DE DISPERSIÓN (todas las parejas a la vez)
+// Abajo de la diagonal: la nube de puntos de cada pareja · en la diagonal: el nombre de la variable
+// · arriba de la diagonal: la correlación r de esa pareja (mas grande cuanto mas fuerte)
+function dibujarMatrizDispersion(columnas) {
+  var p = columnas.length;
+  if (p < 2) return null;
+  var celda = p <= 3 ? 170 : (p <= 5 ? 130 : 100);
+  var izquierda = 16;
+  var arriba = GRAF_FRANJA_TITULO + 10;
+  var ancho = izquierda + p * celda + 16;
+  var alto = arriba + p * celda + 16;
+  var titulo = "Matriz de dispersión: " + columnas.map(function (c) { return c.nombre; }).join(", ");
+
+  var svg = crearSVG(ancho, alto);
+  dibujarTituloGrafico(svg, { ancho: ancho }, titulo);
+  var color = colorSerie(0);
+  var g = svgElemento("g", { "class": "graf-matriz-dispersion" }, svg);
+  var correlaciones = [];
+
+  for (var i = 0; i < p; i++) {
+    for (var j = 0; j < p; j++) {
+      var x0 = izquierda + j * celda;
+      var y0 = arriba + i * celda;
+      svgElemento("rect", { x: x0 + 2, y: y0 + 2, width: celda - 4, height: celda - 4, rx: 4,
+        fill: "none", style: "stroke: var(--color-borde, #cfe6e2)" }, g);
+
+      if (i === j) {
+        // diagonal: nombre de la variable y cuantos datos tiene
+        var nv = valoresNumericosValidos(columnas[i].valores).length;
+        svgTexto(g, x0 + celda / 2, y0 + celda / 2 - 4, recortarTexto(columnas[i].nombre, Math.floor(celda / 8)), 12, "middle", "graf-valor-fuerte");
+        svgTexto(g, x0 + celda / 2, y0 + celda / 2 + 14, "n = " + nv, 10.5, "middle", "graf-valor");
+        continue;
+      }
+
+      // pareja: X = variable de la columna (j), Y = variable de la fila (i)
+      var pares = paresValidos(columnas[j], columnas[i]);
+      var r = pares.n >= 2 ? correlacionPearson(pares.x, pares.y) : null;
+
+      if (i < j) {
+        // arriba de la diagonal: el valor de r
+        var fuerza = r === null ? 0 : Math.abs(r);
+        var t = svgTexto(g, x0 + celda / 2, y0 + celda / 2, r === null ? "—" : "r = " + formatearNumero(r, 3),
+          11 + Math.round(fuerza * 9), "middle", fuerza >= 0.7 ? "graf-valor-fuerte" : "graf-valor");
+        t.setAttribute("dy", "0.32em");
+        marcarInteractivo(t, columnas[j].nombre + " y " + columnas[i].nombre + " · r de Pearson = " +
+          (r === null ? "—" : formatearNumero(r, 4)) + " · " + pares.n + " pares");
+        correlaciones.push(columnas[j].nombre + "–" + columnas[i].nombre + ": r = " + (r === null ? "—" : formatearNumero(r, 3)));
+        continue;
+      }
+
+      // abajo de la diagonal: la nube de puntos (cada celda con su propia escala)
+      if (pares.n === 0) continue;
+      var rx = extremos(pares.x);
+      var ry = extremos(pares.y);
+      var hx = (rx.max - rx.min) || 1;
+      var hy = (ry.max - ry.min) || 1;
+      var borde = 10;
+      for (var k = 0; k < pares.n; k++) {
+        var cx = x0 + borde + (pares.x[k] - rx.min) / hx * (celda - 2 * borde);
+        var cy = y0 + celda - borde - (pares.y[k] - ry.min) / hy * (celda - 2 * borde);
+        marcarInteractivo(svgCirculo(g, redondear2(cx), redondear2(cy), p <= 4 ? 2.8 : 2.2, "graf-punto", color),
+          columnas[j].nombre + ": " + formatearDato(pares.x[k]) + " · " + columnas[i].nombre + ": " + formatearDato(pares.y[k]));
+      }
+    }
+  }
+
+  return crearTarjetaGrafico(svg, "matriz-dispersion", titulo, {
+    resumen: "Matriz de dispersión de " + p + " variables. " + correlaciones.join(" · ") + "."
+  });
+}
+
 // GRÁFICO DE CLUSTERS
 function dibujarClusters(matriz, asignaciones, nombresVariables, centroides, esMedoide) {
   if (matriz.length === 0 || matriz[0].length < 2) return null;

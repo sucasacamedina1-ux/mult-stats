@@ -533,12 +533,39 @@ function mostrarRegresionSimple(nombreX, nombreY, reg) {
       ". Por cada unidad que aumenta " + nombreX + ", " + nombreY + " cambia en promedio " + formatearNumero(reg.b1) + " unidades.");
   }
 
+  mostrarDiagnosticoResiduos(reg, 2);
+
   mostrarSubtitulo("Valores observados, estimados y residuos");
   var filas = [];
   for (var i = 0; i < reg.n; i++) {
     filas.push([String(i + 1), formatearNumero(reg.estimados[i]), formatearNumero(reg.residuos[i])]);
   }
   mostrarTabla(["#", "Estimado", "Residuo"], filas);
+}
+
+// Diagnostico de residuos (regresion simple y multiple)
+// parametros = cuantos coeficientes tiene el modelo (b0, b1, ...): gl residuales = n − parametros
+function mostrarDiagnosticoResiduos(reg, parametros) {
+  var diag = diagnosticoResiduos(reg.residuos);
+  if (!diag) return;
+  // y = estimado + residuo
+  var y = [];
+  for (var i = 0; i < reg.residuos.length; i++) y.push(reg.estimados[i] + reg.residuos[i]);
+  var my = media(y);
+  var sst = 0;
+  for (var j = 0; j < y.length; j++) sst += Math.pow(y[j] - my, 2);
+  var gl = reg.n - parametros;
+  mostrarSubtitulo("Diagnóstico de los residuos");
+  mostrarTabla(["Medida", "Valor", "Fórmula"], [
+    ["SST (variación total de Y)", formatearNumero(sst), "Σ(yᵢ − ȳ)²"],
+    ["SSE (suma de residuos al cuadrado)", formatearNumero(diag.sse), "Σeᵢ²"],
+    ["SSR (lo que explica el modelo)", formatearNumero(sst - diag.sse), "SST − SSE  →  R² = SSR / SST"],
+    ["gl residuales", String(gl), "n − " + parametros + " = " + reg.n + " − " + parametros],
+    ["RMSE (error cuadrático medio)", formatearNumero(diag.rmse), "√(SSE / n)"],
+    ["Error estándar de la estimación", gl > 0 ? formatearNumero(Math.sqrt(diag.sse / gl)) : "—", "√(SSE / gl)"],
+    ["Durbin-Watson", formatearNumero(diag.dw), "Σ(eᵢ − eᵢ₋₁)² / Σeᵢ² = " + formatearNumero(diag.numerador) + " / " + formatearNumero(diag.sse)]
+  ]);
+  mostrarParrafo("Durbin-Watson va de 0 a 4: " + diag.interpretacion + ". Es un valor descriptivo; para una conclusión formal se usan las tablas de Durbin-Watson.");
 }
 
 function mostrarRegresionMultiple(nombresX, nombreY, reg) {
@@ -579,6 +606,8 @@ function mostrarRegresionMultiple(nombresX, nombreY, reg) {
   if (reg.r2 === null) mostrarAdvertencia("No se pudo calcular R².");
   else mostrarInterpretacion("En conjunto, " + nombresX.join(", ") + " explican el " + porcentajeR2(reg.r2) +
     " de la variabilidad de " + nombreY + " (R² ajustado: " + formatearNumero(reg.r2ajustado, 4) + ").");
+
+  mostrarDiagnosticoResiduos(reg, reg.k + 1);
 }
 
 // INFERENCIA
