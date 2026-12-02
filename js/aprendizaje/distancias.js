@@ -1,5 +1,11 @@
 // Distancias para clustering
 
+// Numero al azar entre 0 y 1. Si el usuario puso una semilla, sale siempre la misma secuencia.
+var azarActual = Math.random;
+function numeroAzar() {
+  return azarActual();
+}
+
 function distanciaEuclidiana(a, b) {
   var suma = 0;
   for (var i = 0; i < a.length; i++) {

@@ -56,7 +56,7 @@ function inicializarCentroides(matriz, k) {
   for (var i = 0; i < matriz.length; i++) disponibles.push(i);
 
   for (var c = 0; c < k; c++) {
-    var pos = Math.floor(Math.random() * disponibles.length);
+    var pos = Math.floor(numeroAzar() * disponibles.length);
     indices.push(disponibles[pos]);
     disponibles.splice(pos, 1);
   }

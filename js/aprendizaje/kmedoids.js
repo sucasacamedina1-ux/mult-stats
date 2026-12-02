@@ -20,7 +20,7 @@ function ejecutarKmedoids(matriz, k, maxIter, tipoDistancia, q, indicesIniciales
     for (var i = 0; i < n; i++) disponibles.push(i);
 
     for (var c = 0; c < k; c++) {
-      var pos = Math.floor(Math.random() * disponibles.length);
+      var pos = Math.floor(numeroAzar() * disponibles.length);
       indicesMedoides.push(disponibles[pos]);
       disponibles.splice(pos, 1);
     }
