@@ -12,6 +12,14 @@ function resumenHoja() {
     datos.columnas.length + (datos.columnas.length === 1 ? " columna" : " columnas");
 }
 
+// El archivo importado pasa a la lista de recientes de la pantalla de inicio
+function recordarArchivo() {
+  if (!nombreArchivoActual) return;
+  if (typeof nombreProyecto !== "undefined") nombreProyecto = nombreArchivoActual;
+  if (typeof agregarReciente === "function") agregarReciente(nombreArchivoActual);
+  nombreArchivoActual = "";
+}
+
 // Tras cargar datos nuevos, los selectores de variables deben reflejarlos
 function refrescarSelectores() {
   if (typeof actualizarSelectoresVariables === "function") actualizarSelectoresVariables();
@@ -20,8 +28,12 @@ function refrescarSelectores() {
   }
 }
 
+// Nombre del archivo que se esta importando (para la lista de recientes)
+var nombreArchivoActual = "";
+
 // Mira la extension del archivo y llama a la funcion que corresponde
 function importarArchivo(archivo) {
+  nombreArchivoActual = archivo.name;
   var nombre = archivo.name.toLowerCase();
   if (nombre.endsWith(".xlsx") || nombre.endsWith(".xls")) {
     importarExcel(archivo);
@@ -111,6 +123,7 @@ function procesarFilasExcel(filas, nombreHoja) {
   reemplazarDatos(nuevasColumnas);
   actualizarTiposColumnas();
   refrescarSelectores();
+  recordarArchivo();
   avisarDatos("Excel importado: hoja \"" + nombreHoja + "\" (" + resumenHoja() + ")", "exito");
 }
 
@@ -130,23 +143,76 @@ function importarCSV(archivo) {
   lector.readAsText(archivo);
 }
 
+// Elige el separador que mas aparece en la primera linea (coma, punto y coma o tabulacion),
+// sin contar lo que esta entre comillas
+function detectarDelimitador(texto) {
+  var primeraLinea = texto.split(/\r?\n/)[0] || "";
+  var sinComillas = primeraLinea.replace(/"[^"]*"/g, "");
+  var opciones = [",", ";", "\t"];
+  var mejor = ",";
+  var veces = 0;
+  for (var i = 0; i < opciones.length; i++) {
+    var cuenta = sinComillas.split(opciones[i]).length - 1;
+    if (cuenta > veces) {
+      veces = cuenta;
+      mejor = opciones[i];
+    }
+  }
+  return mejor;
+}
+
+// Separa el texto en filas y celdas respetando las comillas:
+// "Puno, Perú" es UNA celda, y "" dentro de comillas es una comilla escrita.
+function separarCSV(texto, delimitador) {
+  var filas = [];
+  var fila = [];
+  var celda = "";
+  var dentroComillas = false;
+  for (var i = 0; i < texto.length; i++) {
+    var ch = texto[i];
+    if (dentroComillas) {
+      if (ch === '"') {
+        if (texto[i + 1] === '"') {
+          celda += '"';
+          i++;
+        } else {
+          dentroComillas = false;
+        }
+      } else {
+        celda += ch;
+      }
+    } else if (ch === '"') {
+      dentroComillas = true;
+    } else if (ch === delimitador) {
+      fila.push(celda);
+      celda = "";
+    } else if (ch === "\n" || ch === "\r") {
+      if (ch === "\r" && texto[i + 1] === "\n") i++;
+      fila.push(celda);
+      filas.push(fila);
+      fila = [];
+      celda = "";
+    } else {
+      celda += ch;
+    }
+  }
+  if (celda !== "" || fila.length > 0) {
+    fila.push(celda);
+    filas.push(fila);
+  }
+  // se quitan las filas totalmente vacias
+  return filas.filter(function (f) {
+    for (var j = 0; j < f.length; j++) if (f[j].trim() !== "") return true;
+    return false;
+  });
+}
+
 // Procesa el texto CSV y reemplaza la estructura de datos
 function procesarCSV(texto) {
-  // Detectar delimitador: coma o punto y coma
-  var delimitador = ",";
-  var primeraLinea = texto.split(/\r?\n/)[0];
-  if (primeraLinea.indexOf(";") !== -1 && primeraLinea.indexOf(",") === -1) {
-    delimitador = ";";
-  }
-
-  var lineas = texto.split(/\r?\n/);
-  var filas = [];
-
-  for (var i = 0; i < lineas.length; i++) {
-    var linea = lineas[i].trim();
-    if (linea === "") continue;
-    filas.push(linea.split(delimitador));
-  }
+  // se quita la marca BOM que pone Excel al inicio del archivo
+  if (texto.charCodeAt(0) === 0xFEFF) texto = texto.slice(1);
+  var delimitador = detectarDelimitador(texto);
+  var filas = separarCSV(texto, delimitador);
 
   if (filas.length === 0) {
     avisarDatos("El archivo CSV está vacío.", "error");
@@ -218,6 +284,7 @@ function procesarCSV(texto) {
   reemplazarDatos(nuevasColumnas);
   actualizarTiposColumnas();
   refrescarSelectores();
+  recordarArchivo();
   avisarDatos("Datos importados con éxito (" + resumenHoja() + ")", "exito");
 }
 

@@ -77,7 +77,7 @@ function dibujarTabla() {
   html += "<tbody>";
   for (var f = 0; f < datos.filas; f++) {
     html += "<tr>";
-    html += "<td style='text-align: center; font-weight: 600; color: #6f928d;'>" + (f + 1) + "</td>";
+    html += "<td style='text-align: center; font-weight: 600; color: var(--color-texto-muted);'>" + (f + 1) + "</td>";
 
     for (var c2 = 0; c2 < datos.columnas.length; c2++) {
       var valor = datos.columnas[c2].valores[f];
@@ -95,7 +95,7 @@ function dibujarTabla() {
 
     html += "<td style='text-align: center;'>";
     html += "<button type='button' onclick='eliminarFila(" + f + ")' title='Eliminar fila' ";
-    html += "style='background: transparent; border: none; color: #6f928d; cursor: pointer; font-size: 13px;'>×</button>";
+    html += "style='background: transparent; border: none; color: var(--color-texto-muted); cursor: pointer; font-size: 13px;'>×</button>";
     html += "</td>";
 
     html += "</tr>";
@@ -219,7 +219,7 @@ function dibujarTablaResultados() {
     }
     var numCluster = (datos.asignaciones[a] !== undefined && datos.asignaciones[a] !== null) ? (datos.asignaciones[a] + 1) : 1;
     html += "<tr>";
-    html += "<td style='text-align: center; font-weight: 600; color: #6f928d;'>" + (f + 1) + "</td>";
+    html += "<td style='text-align: center; font-weight: 600; color: var(--color-texto-muted);'>" + (f + 1) + "</td>";
     html += "<td>" + escaparHTML(nombre) + "</td>";
     html += "<td style='text-align: center;'><span class='dash-cluster-pill dash-cluster-pill--" + numCluster + "'>" + numCluster + "</span></td>";
     html += "</tr>";
@@ -231,6 +231,8 @@ function dibujarTablaResultados() {
 
 // Notifica a los selectores y barra de estado que los datos han cambiado
 function notificarCambioDatos() {
+  // guardado automatico de la sesion (js/base/inicio.js)
+  if (typeof guardarSesion === "function") guardarSesion();
   if (typeof actualizarTiposColumnas === "function") {
     actualizarTiposColumnas();
   }
@@ -243,6 +245,66 @@ function notificarCambioDatos() {
   if (typeof actualizarBarraEstado === "function" && typeof seccionVisible === "function") {
     actualizarBarraEstado(seccionVisible());
   }
+}
+
+// ---- Historial de cambios: un registro de lo que se fue modificando (con la hora) ----
+var historialCambios = [];
+
+function registrarCambio(texto) {
+  var ahora = new Date();
+  var hora = ("0" + ahora.getHours()).slice(-2) + ":" + ("0" + ahora.getMinutes()).slice(-2) + ":" + ("0" + ahora.getSeconds()).slice(-2);
+  var fecha = ahora.getFullYear() + "-" + ("0" + (ahora.getMonth() + 1)).slice(-2) + "-" + ("0" + ahora.getDate()).slice(-2);
+  historialCambios.push({ fecha: fecha, hora: hora, texto: texto });
+  if (historialCambios.length > 300) historialCambios.shift(); // no se guardan mas de 300
+  try {
+    localStorage.setItem("multistats_historial", JSON.stringify(historialCambios));
+  } catch (e) {
+    // si el navegador no deja guardar, el historial sigue en esta sesion
+  }
+}
+
+function cargarHistorialCambios() {
+  try {
+    var texto = localStorage.getItem("multistats_historial");
+    if (texto) historialCambios = JSON.parse(texto) || [];
+  } catch (e) {
+    historialCambios = [];
+  }
+}
+
+// Muestra el historial en el reporte (lo mas nuevo primero)
+function mostrarHistorialCambios() {
+  limpiarResultados();
+  mostrarTituloResultado("Historial de cambios");
+  if (historialCambios.length === 0) {
+    mostrarParrafo("Todavía no hay cambios registrados.");
+  } else {
+    mostrarParrafo(historialCambios.length + (historialCambios.length === 1 ? " cambio registrado" : " cambios registrados") + " (se guardan los últimos 300).");
+    var filas = [];
+    for (var i = historialCambios.length - 1; i >= 0; i--) {
+      filas.push([historialCambios[i].fecha + " " + historialCambios[i].hora, historialCambios[i].texto]);
+    }
+    mostrarTabla(["Fecha y hora", "Cambio"], filas);
+  }
+  var panel = document.getElementById("panel-resultados");
+  if (panel && historialCambios.length > 0) {
+    var cont = document.createElement("div");
+    cont.className = "res-botones-limpieza";
+    cont.innerHTML = "<button type='button' class='dash-btn-outline' onclick='borrarHistorialCambios()'>Borrar historial</button>";
+    panel.appendChild(cont);
+  }
+  if (typeof cambiarTabResolucion === "function") cambiarTabResolucion("reporte");
+}
+
+function borrarHistorialCambios() {
+  if (typeof confirm === "function" && !confirm("¿Borrar todo el historial de cambios? Los datos no se modifican.")) return;
+  historialCambios = [];
+  try {
+    localStorage.removeItem("multistats_historial");
+  } catch (e) {
+    // nada
+  }
+  mostrarHistorialCambios();
 }
 
 // ---- Deshacer: guardamos una copia de los datos antes de cada cambio ----
@@ -266,12 +328,16 @@ function deshacerCambio() {
   datos.asignaciones = copia.asignaciones;
   dibujarTabla();
   notificarCambioDatos();
+  registrarCambio("Se deshizo el último cambio");
   if (typeof window.mostrarToast === "function") window.mostrarToast("Se deshizo el último cambio.", "info");
 }
 
 // Cambia el valor de una celda en la estructura de datos
 function cambiarCelda(fila, columna, valor) {
   guardarCopiaDatos();
+  var anterior = datos.columnas[columna].valores[fila];
+  registrarCambio("Celda fila " + (fila + 1) + ", «" + datos.columnas[columna].nombre + "»: " +
+    (anterior === null || anterior === undefined || anterior === "" ? "(vacía)" : anterior) + " → " + (valor === "" ? "(vacía)" : valor));
   if (valor === "") {
     datos.columnas[columna].valores[fila] = null;
   } else {
@@ -293,6 +359,7 @@ function cambiarCelda(fila, columna, valor) {
 // Cambia el nombre de una columna
 function cambiarNombreColumna(columna, nombre) {
   guardarCopiaDatos();
+  registrarCambio("Columna «" + datos.columnas[columna].nombre + "» renombrada a «" + nombre + "»");
   datos.columnas[columna].nombre = nombre;
   if (typeof actualizarSelectoresVariables === "function") {
     actualizarSelectoresVariables();
@@ -305,6 +372,7 @@ function cambiarNombreColumna(columna, nombre) {
 // Agrega una fila vacía
 function agregarFila() {
   guardarCopiaDatos();
+  registrarCambio("Se agregó 1 fila");
   for (var c = 0; c < datos.columnas.length; c++) {
     datos.columnas[c].valores.push(null);
   }
@@ -317,6 +385,7 @@ function agregarFila() {
 // Agrega una columna vacía
 function agregarColumna() {
   guardarCopiaDatos();
+  registrarCambio("Se agregó 1 columna");
   var nuevoNombre = "C" + (datos.columnas.length + 1);
   var nuevaColumna = { nombre: nuevoNombre, tipo: "numerica", valores: [] };
   for (var f = 0; f < datos.filas; f++) {
@@ -340,6 +409,7 @@ function leerCantidad(idInput) {
 function agregarVariasFilas() {
   var cant = leerCantidad("input-cant-filas");
   guardarCopiaDatos();
+  registrarCambio("Se agregaron " + cant + (cant === 1 ? " fila" : " filas"));
   for (var i = 0; i < cant; i++) {
     for (var c = 0; c < datos.columnas.length; c++) {
       datos.columnas[c].valores.push(null);
@@ -359,6 +429,7 @@ function agregarVariasColumnas() {
   var cant = leerCantidad("input-cant-columnas");
   if (cant > 50) cant = 50;
   guardarCopiaDatos();
+  registrarCambio("Se agregaron " + cant + (cant === 1 ? " columna" : " columnas"));
   for (var i = 0; i < cant; i++) {
     var nuevaColumna = { nombre: "C" + (datos.columnas.length + 1), tipo: "numerica", valores: [] };
     for (var f = 0; f < datos.filas; f++) {
@@ -402,6 +473,7 @@ function cargarColorEncabezado() {
 function eliminarFila(fila) {
   if (!confirm("¿Eliminar la fila " + (fila + 1) + "?")) return;
   guardarCopiaDatos();
+  registrarCambio("Se eliminó la fila " + (fila + 1));
   for (var c = 0; c < datos.columnas.length; c++) {
     datos.columnas[c].valores.splice(fila, 1);
   }
@@ -415,6 +487,7 @@ function eliminarFila(fila) {
 function eliminarColumna(columna) {
   if (!confirm("¿Eliminar la columna " + datos.columnas[columna].nombre + "?")) return;
   guardarCopiaDatos();
+  registrarCambio("Se eliminó la columna «" + datos.columnas[columna].nombre + "»");
   datos.columnas.splice(columna, 1);
   dibujarTabla();
   notificarCambioDatos();
@@ -423,6 +496,8 @@ function eliminarColumna(columna) {
 // Reemplaza toda la estructura de datos (usado por importación y pegado)
 function reemplazarDatos(nuevasColumnas) {
   guardarCopiaDatos();
+  registrarCambio("Se cargaron datos nuevos (importar o pegar): " + nuevasColumnas.length + " columnas, " +
+    (nuevasColumnas.length > 0 ? nuevasColumnas[0].valores.length : 0) + " filas");
   datos.columnas = nuevasColumnas;
   datos.filas = 0;
   if (nuevasColumnas.length > 0) {

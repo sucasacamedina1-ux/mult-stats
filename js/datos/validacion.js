@@ -1,7 +1,9 @@
 // Validaciones de datos
 
 // Simbolos que en clase vimos que significan "valor perdido" (NA, NaN, --, NULL)
-var SIMBOLOS_PERDIDOS = ["na", "n/a", "nan", "null", "none", "--", "-", "?"];
+// y las formas que se escriben en las encuestas en español (sin dato, s/d, nd...)
+var SIMBOLOS_PERDIDOS = ["na", "n/a", "nan", "null", "none", "--", "-", "?",
+  "sin dato", "sin datos", "s/d", "sd", "nd", "n/d", "n.d.", "no registra", "no sabe"];
 
 function esValorPerdido(v) {
   if (v === null || v === undefined) return true;
@@ -71,7 +73,9 @@ function esColumnaNumerica(columna) {
 // Actualiza el tipo de todas las columnas según sus valores
 function actualizarTiposColumnas() {
   for (var c = 0; c < datos.columnas.length; c++) {
-    datos.columnas[c].tipo = detectarTipoColumna(datos.columnas[c].valores);
+    // si en la Vista de variables se eligio el tipo a mano, se respeta
+    if (datos.columnas[c].tipoForzado) datos.columnas[c].tipo = datos.columnas[c].tipoForzado;
+    else datos.columnas[c].tipo = detectarTipoColumna(datos.columnas[c].valores);
   }
 }
 
@@ -150,7 +154,7 @@ function modaSimple(valores) {
 function mostrarDiagnosticoLimpieza() {
   limpiarResultados();
   mostrarTituloResultado("Limpieza de datos: diagnóstico");
-  mostrarParrafo("Se consideran valores perdidos las celdas vacías y los símbolos NA, NaN, NULL, -- y ?.");
+  mostrarParrafo("Se consideran valores perdidos las celdas vacías y los símbolos NA, NaN, NULL, --, ?, «sin dato» y S/D.");
 
   var filas = [];
   var totalPerdidos = 0;
@@ -168,6 +172,37 @@ function mostrarDiagnosticoLimpieza() {
     ]);
   }
   mostrarTabla(["Columna", "Tipo", "Valores perdidos", "Filas"], filas);
+
+  // filas completas: las que tienen todas las columnas numericas con dato (las que usan PCA, clúster y regresión)
+  var numericas = [];
+  var constantes = [];
+  for (var c3 = 0; c3 < datos.columnas.length; c3++) {
+    var col3 = datos.columnas[c3];
+    if (col3.tipo === "numerica") numericas.push(col3);
+    var distintos = {};
+    var cuantos = 0;
+    for (var f3 = 0; f3 < col3.valores.length; f3++) {
+      if (esValorPerdido(col3.valores[f3])) continue;
+      var clave = String(col3.valores[f3]).trim().toLowerCase();
+      if (distintos[clave] === undefined) { distintos[clave] = true; cuantos++; }
+    }
+    if (cuantos === 1 && datos.filas > 1) constantes.push(col3.nombre);
+  }
+  var completas = 0;
+  for (var f4 = 0; f4 < datos.filas; f4++) {
+    var completa = numericas.length > 0;
+    for (var c4 = 0; c4 < numericas.length; c4++) {
+      if (esValorPerdido(numericas[c4].valores[f4]) || isNaN(Number(numericas[c4].valores[f4]))) { completa = false; break; }
+    }
+    if (completa) completas++;
+  }
+  mostrarParrafo(datos.filas + " observaciones · " + datos.columnas.length + " variables (" + numericas.length +
+    " numéricas). Filas completas en las variables numéricas: " + completas + " de " + datos.filas +
+    " (son las que usan el PCA, el clúster y la regresión múltiple).");
+  if (constantes.length > 0) {
+    mostrarAdvertencia("Columnas constantes (un solo valor): " + constantes.join(", ") +
+      ". No aportan información: su varianza es 0, la correlación no se puede calcular y al estandarizar se dividiría entre 0.");
+  }
 
   var duplicados = buscarDuplicados();
   if (duplicados.length === 0) {
@@ -279,6 +314,7 @@ function imputarValoresPerdidos(metodo) {
   actualizarTiposColumnas();
   dibujarTabla();
   notificarCambioDatos();
+  registrarCambio("Imputación de valores perdidos con la " + metodo + " (" + resumen.length + (resumen.length === 1 ? " columna)" : " columnas)"));
 
   limpiarResultados();
   mostrarTituloResultado("Imputación de valores perdidos (" + metodo + ")");
@@ -324,6 +360,7 @@ function quitarDuplicados() {
   datos.asignaciones = null;
   dibujarTabla();
   notificarCambioDatos();
+  registrarCambio("Se eliminaron " + borrar.length + (borrar.length === 1 ? " fila duplicada" : " filas duplicadas"));
   if (typeof window.mostrarToast === "function") {
     window.mostrarToast("Se eliminaron " + borrar.length + (borrar.length === 1 ? " fila duplicada." : " filas duplicadas."), "exito");
   }
