@@ -205,12 +205,15 @@ const scriptsToLoad = [
   'js/estadistica/multivariado.js',
   'js/estadistica/regresion.js',
   'js/estadistica/inferencia.js',
+  'js/estadistica/pca.js',
+  'js/estadistica/noparametricas.js',
   'js/aprendizaje/distancias.js',
   'js/aprendizaje/kmeans.js',
   'js/aprendizaje/kmedoids.js',
   'js/graficos/graficos.js',
   'js/resultados/resultados.js',
   'js/principal.js',
+  'js/base/formulario.js',
   'js/base/navegacion.js'
 ];
 

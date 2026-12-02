@@ -255,6 +255,8 @@ const scripts = [
   'js/estadistica/multivariado.js',
   'js/estadistica/regresion.js',
   'js/estadistica/inferencia.js',
+  'js/estadistica/pca.js',
+  'js/estadistica/noparametricas.js',
   'js/aprendizaje/distancias.js',
   'js/aprendizaje/kmeans.js',
   'js/aprendizaje/kmedoids.js',
@@ -266,6 +268,7 @@ const scripts = [
   'js/aprendizaje/pasos_cluster.js',
   'js/aprendizaje/pasos.js',
   'js/principal.js',
+  'js/base/formulario.js',
   'js/base/navegacion.js'
 ];
 
