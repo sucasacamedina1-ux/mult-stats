@@ -602,6 +602,29 @@ function ejecutarGraficoBarras() {
   mostrarTituloResultado("Gráfico de barras: " + datos.columnas[idx].nombre);
   var svg = dibujarBarras(datos.columnas[idx].valores, datos.columnas[idx].nombre);
   if (svg) mostrarGrafico(svg);
+
+  // debajo del grafico va la tabla con los conteos, para poder revisarlos
+  var tabla = tablaFrecuencias(datos.columnas[idx].valores);
+  if (tabla && tabla.filas.length > 0) {
+    var filas = [];
+    var repetidos = 0;
+    for (var i = 0; i < tabla.filas.length; i++) {
+      var f = tabla.filas[i];
+      if (f.absoluta > 1) repetidos++;
+      filas.push([String(f.valor), String(f.absoluta), formatearNumero(f.porcentual, 1) + " %"]);
+    }
+    filas.push(["Total", String(tabla.total), "100 %"]);
+    mostrarSubtitulo("Frecuencias");
+    mostrarTabla(["Valor", "Frecuencia (fᵢ)", "Porcentaje"], filas);
+
+    // si ningun valor se repite, todas las barras miden 1: no es un error, pero el grafico no dice mucho
+    if (repetidos === 0 && datos.columnas[idx].tipo === "numerica") {
+      mostrarParrafo("Ningún valor se repite, por eso todas las barras tienen altura 1. El diagrama de barras cuenta cuántas veces aparece cada valor; " +
+        "para una variable numérica continua es mejor el histograma (Gráficos → Histograma de frecuencias), que agrupa los valores en intervalos.");
+    } else if (repetidos === 0) {
+      mostrarParrafo("Ningún valor se repite, por eso todas las barras tienen altura 1 (cada categoría aparece una sola vez).");
+    }
+  }
   mostrarSeccion("resultados");
 }
 

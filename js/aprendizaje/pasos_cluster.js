@@ -73,6 +73,20 @@ function obtenerDatosCluster(vars) {
   return { matriz: matriz, etiquetas: etiquetas, filas: filas, nombres: nombres };
 }
 
+// Datos del cluster; si en Datos esta activado "Estandarizar", cada variable se pasa a Z = (x - media) / s
+// (asi una variable con numeros grandes, como el ingreso, no pesa mas que las otras)
+function prepararDatosCluster(vars) {
+  var info = obtenerDatosCluster(vars);
+  info.estandarizado = false;
+  var chk = document.getElementById("check-estandarizar");
+  if (chk && chk.checked && info.matriz.length > 1) {
+    info.matrizOriginal = info.matriz;
+    info.matriz = estandarizarMatriz(info.matriz);
+    info.estandarizado = true;
+  }
+  return info;
+}
+
 // Lee lo que esta en el panel de parametros de la derecha
 function leerParametrosDashboard(n) {
   var k = 2;
@@ -165,12 +179,23 @@ function indicesRepartidos(n, k) {
   return indices;
 }
 
+// Lee la semilla del panel: si hay una, el azar se reinicia con ella; si esta vacia, es azar normal
+function reiniciarAzar() {
+  var input = document.getElementById("dash-input-semilla");
+  var texto = input && input.value !== undefined ? String(input.value).trim() : "";
+  if (texto !== "" && !isNaN(Number(texto)) && typeof crearAleatorio === "function") {
+    azarActual = crearAleatorio(Number(texto));
+  } else {
+    azarActual = Math.random;
+  }
+}
+
 function sortearIndices(n, k) {
   var disponibles = [];
   for (var i = 0; i < n; i++) disponibles.push(i);
   var elegidos = [];
   for (var c = 0; c < k && disponibles.length > 0; c++) {
-    var pos = Math.floor(Math.random() * disponibles.length);
+    var pos = Math.floor(numeroAzar() * disponibles.length);
     elegidos.push(disponibles[pos]);
     disponibles.splice(pos, 1);
   }
@@ -193,18 +218,65 @@ function obtenerIndicesIniciales(n, k) {
 // Como se eligieron los centros iniciales (para el texto del Paso 2)
 function textoModoIniciales() {
   if (inicialesCluster.modo === "manual") return "elegidos por el usuario";
+  if (inicialesCluster.aleatorios && inicialesCluster.intentos > 1) {
+    return "sorteados al ejecutar (se probaron " + inicialesCluster.intentos + " sorteos y se quedó el de menor costo)";
+  }
   if (inicialesCluster.aleatorios) return "sorteados al ejecutar";
   return "repartidos en la lista";
 }
 
+// K-Means y K-Medoids dependen de donde empiezan: con un mal sorteo pueden juntar dos grupos.
+// Por eso se prueban varios sorteos y se queda el de menor costo (WCSS o costo total).
+// primeros = el primer sorteo (el que ya se hizo); devuelve los indices iniciales ganadores
+function elegirMejorInicio(matriz, config, intentos, primeros) {
+  var n = matriz.length;
+  var mejor = null;
+  for (var t = 0; t < intentos; t++) {
+    var indices = t === 0 && primeros ? primeros : sortearIndices(n, config.k);
+    var res = correrAlgoritmo(matriz, config.k, config, indices);
+    if (!res) continue;
+    var costo = usaMedoides(config.algoritmo) ? res.costoTotal : res.wcss;
+    if (!mejor || costo < mejor.costo - 1e-12) mejor = { indices: indices, costo: costo };
+  }
+  return mejor ? mejor.indices : primeros;
+}
+
+// Segundos que mas o menos tarda el algoritmo (medido con los Excel de prueba).
+// El jerarquico crece con n³: 600 filas ≈ 2.5 s, 2000 filas ≈ 90 s.
+function segundosEstimados(n, config) {
+  if (config.algoritmo === "jerarquico" && config.tipoJerarquico !== "divisivo") {
+    var base = config.enlace === "ward" ? 2.5 : 0.9;
+    return base * Math.pow(n / 600, 3);
+  }
+  if (config.algoritmo === "pam") return 6 * Math.pow(n / 2000, 2.5);
+  return 0;
+}
+
+// Antes de un calculo lento se pregunta (una sola vez por algoritmo y numero de filas)
+var respuestaCalculoLento = {};
+function confirmarCalculoLento(n, config, veces) {
+  var segundos = segundosEstimados(n, config) * (veces || 1);
+  if (segundos < 3) return true;
+  var clave = config.algoritmo + "|" + config.tipoJerarquico + "|" + config.enlace + "|" + n + "|" + (veces || 1);
+  if (respuestaCalculoLento[clave] !== undefined) return respuestaCalculoLento[clave];
+  var texto = "Con " + n + " filas este cálculo puede tardar cerca de " + Math.round(segundos) +
+    " segundos y la página no responderá mientras tanto.\n\n¿Calcular de todos modos?" +
+    (config.algoritmo === "jerarquico" ? "\n\n(Para muchas filas conviene K-Means o CLARA.)" : "");
+  var respuesta = typeof confirm === "function" ? confirm(texto) : true;
+  respuestaCalculoLento[clave] = respuesta;
+  return respuesta;
+}
+
 // Corre el algoritmo elegido con los datos y parametros del dashboard
 function calcularClusterDashboard() {
+  reiniciarAzar(); // CLARA usa muestras al azar
   var vars = obtenerVariablesPrincipales();
-  var info = obtenerDatosCluster(vars);
+  var info = prepararDatosCluster(vars);
   var n = info.matriz.length;
   if (n < 1) return null;
 
   var config = leerParametrosDashboard(n);
+  if (!confirmarCalculoLento(n, config)) return { res: null, cancelado: true, n: n, config: config };
   var iniciales = obtenerIndicesIniciales(n, config.k);
   // PAM solo usa los medoides del usuario en modo manual; si no, los busca con BUILD
   var iniUsados = (config.algoritmo === "pam" && inicialesCluster.modo !== "manual") ? null : iniciales;
@@ -213,11 +285,13 @@ function calcularClusterDashboard() {
   return {
     res: res,
     matriz: info.matriz,
+    estandarizado: info.estandarizado,
     etiquetas: info.etiquetas,
     filas: info.filas,
     config: config,
     iniciales: iniciales,
     nombres: info.nombres,
+    matrizOriginal: info.matrizOriginal || info.matriz,
     nombreX: vars.x ? vars.x.nombre : "X",
     nombreY: vars.y ? vars.y.nombre : "Y"
   };
@@ -327,7 +401,7 @@ function pasoAPasoKmeans(calc) {
   }
 
   var scdc = numeroCorto(res.wcss, 1);
-  html += "<div style='color:#005953; font-weight:600; margin-top:6px;'>Converge en la " + res.iteraciones + ".ª iteración · SCDC = <strong>" + scdc + "</strong> (suma de cuadrados dentro de los clústeres)</div>";
+  html += "<div style='color:var(--color-texto-marca); font-weight:600; margin-top:6px;'>Converge en la " + res.iteraciones + ".ª iteración · SCDC = <strong>" + scdc + "</strong> (suma de cuadrados dentro de los clústeres)</div>";
   return html;
 }
 
@@ -412,7 +486,7 @@ function pasoAPasoKmedoids(calc) {
     partes.push(numeroCorto(suma));
     html += "<div class='paso-linea'>Grupo " + (g2 + 1) + " (medoide " + escaparHTML(etiquetas[res.indicesMedoides[g2]]) + "): " + numeroCorto(suma) + "</div>";
   }
-  html += "<div style='color:#005953; font-weight:600; margin-top:6px;'>Costo total = " + partes.join(" + ") + " = <strong>" + numeroCorto(res.costoTotal) + "</strong></div>";
+  html += "<div style='color:var(--color-texto-marca); font-weight:600; margin-top:6px;'>Costo total = " + partes.join(" + ") + " = <strong>" + numeroCorto(res.costoTotal) + "</strong></div>";
   return html;
 }
 
@@ -431,7 +505,7 @@ function cuerpoSilueta(calc) {
       numeroCorto(sil.a[i]) + "</td><td>" + numeroCorto(sil.b[i]) + "</td><td>" + numeroCorto(sil.s[i], 3) + "</td></tr>";
   }
   html += "</table>";
-  html += "<div style='color:#005953; font-weight:600; margin-top:6px;'>Silueta promedio = <strong>" + numeroCorto(sil.promedio, 3) + "</strong> → " + interpretarSilueta(sil.promedio) + "</div>";
+  html += "<div style='color:var(--color-texto-marca); font-weight:600; margin-top:6px;'>Silueta promedio = <strong>" + numeroCorto(sil.promedio, 3) + "</strong> → " + interpretarSilueta(sil.promedio) + "</div>";
   html += "<div class='paso-nota'>Para comparar varios K usa Analizar → Elegir K (costo y silueta).</div>";
   return html;
 }
@@ -500,7 +574,7 @@ function cuerpoOutliers(valores, nombres, etiquetas) {
       (fuera.length === 0 ? "sin outliers" : "outliers: " + escaparHTML(fuera.join(", "))) + "</div>";
   }
 
-  html += "<div style='color:" + (atipicosZ.length ? "#b45309" : "#047857") + "; font-weight:600; margin-top:6px;'>Z-Score: " +
+  html += "<div style='color:" + (atipicosZ.length ? "var(--color-aviso-texto)" : "var(--color-texto-marca)") + "; font-weight:600; margin-top:6px;'>Z-Score: " +
     (atipicosZ.length === 0 ? "ninguna observación pasa |Z| > " + numeroCorto(umbral) : "atípicos → " + escaparHTML(atipicosZ.join(", "))) + "</div>";
   html += "<div class='paso-nota'>Detectar un outlier no significa eliminarlo: si es real se conserva, si es error de digitación se corrige y si es sospechoso se investiga.</div>";
   return html;
@@ -560,8 +634,9 @@ function elegirInicial(posicion, valor) {
 
 // ---------- Elegir K: costo y silueta para K = 2, 3, 4, ... ----------
 function analizarEleccionK() {
+  reiniciarAzar();
   var vars = obtenerVariablesPrincipales();
-  var info = obtenerDatosCluster(vars);
+  var info = prepararDatosCluster(vars);
   var n = info.matriz.length;
   if (n < 3) {
     if (typeof window.mostrarToast === "function") window.mostrarToast("Se necesitan al menos 3 observaciones completas.", "error");
@@ -569,6 +644,9 @@ function analizarEleccionK() {
   }
   var config = leerParametrosDashboard(n);
   var kMax = Math.min(8, n - 1);
+  // se corre una vez por cada K (de 2 a kMax); como el usuario lo pidio, se vuelve a preguntar
+  respuestaCalculoLento = {};
+  if (!confirmarCalculoLento(n, config, kMax - 1)) return;
   var conCostoJ = usaMedoides(config.algoritmo);
   // los que empiezan al azar se corren 10 veces; PAM (BUILD) y el jerarquico dan siempre lo mismo
   var intentos = (config.algoritmo === "pam" || config.algoritmo === "jerarquico") ? 1 : 10;
@@ -577,6 +655,7 @@ function analizarEleccionK() {
   var filas = [];
   var mejorK = null;
   var mejorS = -2;
+  var listaK = [], listaCosto = [], listaSil = [];
   for (var k = 2; k <= kMax; k++) {
     var mejor = null;
     for (var intento = 0; intento < intentos; intento++) {
@@ -595,16 +674,34 @@ function analizarEleccionK() {
     var db = indiceDaviesBouldin(info.matriz, mejor.res.asignaciones, k);
     var ch = indiceCalinskiHarabasz(info.matriz, mejor.res.asignaciones, k);
     if (s !== null && s > mejorS) { mejorS = s; mejorK = k; }
+    listaK.push(k);
+    listaCosto.push(mejor.costo);
+    listaSil.push(s === null ? 0 : s);
     filas.push([String(k), numeroCorto(mejor.costo, 3), s === null ? "—" : numeroCorto(s, 3),
       db ? numeroCorto(db.valor, 3) : "—", ch && ch.valor !== null ? numeroCorto(ch.valor, 2) : "—", interpretarSilueta(s)]);
   }
 
   limpiarResultados();
   mostrarTituloResultado("Elegir K con " + nombreAlg + ": costo, silueta, Davies-Bouldin y Calinski-Harabasz");
-  mostrarParrafo("Variables: " + info.nombres.join(", ") + " · " + n + " observaciones · distancia " + config.distancia + ".");
+  mostrarParrafo("Variables: " + info.nombres.join(", ") + " · " + n + " observaciones · distancia " + config.distancia +
+    (info.estandarizado ? " · datos estandarizados (Z)." : "."));
   if (intentos > 1) mostrarParrafo("Como el inicio es al azar, para cada K el algoritmo se corrió " + intentos + " veces y se guardó el resultado de menor costo.");
   mostrarTabla(["K", conCostoJ ? "Costo total J" : "SCDC", "Silueta (mayor mejor)", "Davies-Bouldin (menor mejor)", "Calinski-Harabasz (mayor mejor)", "Interpretación"], filas);
   mostrarParrafo("El costo siempre baja cuando K aumenta; conviene fijarse dónde deja de bajar mucho (el \"codo\"). Un costo menor no basta: también hay que mirar la separación.");
+  if (listaK.length > 1 && typeof dibujarLineaPuntos === "function") {
+    // codo: el K mas alejado de la recta que une el primer y el ultimo costo
+    var kCodo = listaK[0], dMax = -1;
+    for (var c = 0; c < listaK.length; c++) {
+      var x1 = 0, y1 = listaCosto[0], x2 = listaK.length - 1, y2 = listaCosto[listaK.length - 1];
+      var dist = Math.abs((y2 - y1) * c - (x2 - x1) * listaCosto[c] + x2 * y1 - y2 * x1);
+      if (dist > dMax) { dMax = dist; kCodo = listaK[c]; }
+    }
+    mostrarGrafico(dibujarLineaPuntos(listaK, listaCosto, "Método del codo", "Número de clústeres K", conCostoJ ? "Costo total J" : "SCDC (WCSS)",
+      { marcarX: kCodo, textoMarca: "codo: K = " + kCodo }));
+    mostrarGrafico(dibujarLineaPuntos(listaK, listaSil, "Silueta promedio según K", "Número de clústeres K", "Silueta promedio",
+      { marcarX: mejorK, textoMarca: "mayor silueta: K = " + mejorK }));
+    mostrarParrafo("Codo sugerido: K = " + kCodo + " (donde la curva deja de bajar fuerte). Mayor silueta: K = " + mejorK + ".");
+  }
   if (mejorK !== null) {
     mostrarInterpretacion("La mayor silueta promedio se obtiene con K = " + mejorK + " (s = " + numeroCorto(mejorS, 3) + ", " + interpretarSilueta(mejorS) + ").");
   }
@@ -614,7 +711,17 @@ function analizarEleccionK() {
 // SEMANAS 11, 13 y 15: jerarquico, PAM (BUILD + SWAP), CLARA y evaluacion
 
 // Colores de los grupos (los mismos de las pastillas de la tabla de resultados)
-var COLORES_GRUPOS = ["#0369a1", "#047857", "#b45309", "#7e22ce", "#be123c", "#0f766e", "#4d7c0f", "#9d174d"];
+var COLORES_GRUPOS_CLARO = ["#0369a1", "#047857", "#b45309", "#7e22ce", "#be123c", "#0f766e", "#4d7c0f", "#9d174d"];
+// en modo oscuro los mismos colores pero mas claros, para que se lean sobre el fondo oscuro
+var COLORES_GRUPOS_OSCURO = ["#7dd3fc", "#6ee7b7", "#fcd34d", "#d8b4fe", "#fda4af", "#5eead4", "#bef264", "#f9a8d4"];
+var COLORES_GRUPOS = COLORES_GRUPOS_CLARO;
+
+function elegirColoresGrupos() {
+  var raiz = document.documentElement;
+  var oscuro = raiz && raiz.classList && raiz.classList.contains("tema-oscuro");
+  COLORES_GRUPOS = oscuro ? COLORES_GRUPOS_OSCURO : COLORES_GRUPOS_CLARO;
+}
+elegirColoresGrupos();
 
 // Matriz de distancias como tabla (solo si son pocos datos, si no no se lee)
 function matrizDistanciasHTML(D, etiquetas) {
@@ -705,7 +812,7 @@ function pasoAPasoPAM(calc) {
   }
 
   html += tablaGruposMedoides(res, et);
-  html += "<div style='color:#005953; font-weight:600; margin-top:6px;'>Costo total J = <strong>" + numeroCorto(res.costoTotal) + "</strong></div>";
+  html += "<div style='color:var(--color-texto-marca); font-weight:600; margin-top:6px;'>Costo total J = <strong>" + numeroCorto(res.costoTotal) + "</strong></div>";
   return html;
 }
 
@@ -725,7 +832,7 @@ function pasoAPasoCLARA(calc) {
   html += "</table>";
   html += "<div><strong>Paso 3:</strong> la mejor solución es la muestra " + (res.mejorMuestra + 1) + " porque tiene el menor costo total.</div>";
   html += tablaGruposMedoides(res, et);
-  html += "<div style='color:#005953; font-weight:600; margin-top:6px;'>Costo total J = <strong>" + numeroCorto(res.costoTotal) + "</strong></div>";
+  html += "<div style='color:var(--color-texto-marca); font-weight:600; margin-top:6px;'>Costo total J = <strong>" + numeroCorto(res.costoTotal) + "</strong></div>";
   html += "<div class='paso-nota'>Las muestras son al azar: cada vez que se presiona EJECUTAR pueden salir otras.</div>";
   return html;
 }
@@ -805,7 +912,7 @@ function pasoAPasoJerarquico(calc) {
   var grupos = armarGrupos(res.asignaciones, et, res.k);
   var textoGrupos = [];
   for (var gr = 0; gr < grupos.length; gr++) textoGrupos.push("C" + (gr + 1) + " = {" + escaparHTML(grupos[gr].join(", ")) + "}");
-  html += "<div style='color:#005953; font-weight:600; margin-top:6px;'>Corte en K = " + res.k + ": " + textoGrupos.join(" · ") + "</div>";
+  html += "<div style='color:var(--color-texto-marca); font-weight:600; margin-top:6px;'>Corte en K = " + res.k + ": " + textoGrupos.join(" · ") + "</div>";
   return html;
 }
 

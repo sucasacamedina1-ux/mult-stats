@@ -328,7 +328,7 @@
 
 #panel-resultados .res-interpretacion-titulo {
   margin: 0 0 2px;
-  color: var(--color-primario, #0f766e);
+  color: var(--color-texto-marca);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.05em;
@@ -379,7 +379,7 @@
 }
 
 .res-vacio-barra--acento {
-  fill: var(--color-primario, #0f766e);
+  fill: var(--color-texto-marca);
   opacity: 0.85;
 }
 

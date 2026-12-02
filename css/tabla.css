@@ -32,7 +32,7 @@
 #seccion-datos .tabla-btn:hover {
   background: var(--color-fondo, #f0fdfa);
   border-color: var(--color-primario, #0f766e);
-  color: var(--color-primario-oscuro, #115e59);
+  color: var(--color-texto-marca);
 }
 
 #seccion-datos .tabla-btn--primario {

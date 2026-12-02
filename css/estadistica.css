@@ -276,13 +276,13 @@
 
 #seccion-estadistica .est-btn--secundario {
   background: var(--color-superficie, #ffffff);
-  color: var(--color-primario, #0f766e);
+  color: var(--color-texto-marca);
   font-weight: 500;
 }
 
 #seccion-estadistica .est-btn--secundario:hover {
   background: var(--color-fondo, #f0fdfa);
-  color: var(--color-primario-oscuro, #115e59);
+  color: var(--color-texto-marca);
 }
 
 #seccion-estadistica .est-btn:focus-visible {

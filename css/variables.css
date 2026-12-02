@@ -33,6 +33,20 @@
   --color-texto: #132e2b;
   --color-texto-suave: #4a6b66;
   --color-texto-muted: #6f928d;
+  --color-texto-marca: #005953;   /* titulos y textos verdes */
+  --color-texto-acento: #0f766e;
+  --color-titulo: #1e293b;
+  --color-texto-gris: #64748b;
+  --color-linea: #e2e8f0;          /* lineas y bordes finos */
+  --color-fondo: #f8fafc;
+
+  /* --- Avisos (fondo y texto) --- */
+  --color-aviso-fondo: #fffbeb;
+  --color-aviso-texto: #92400e;
+  --color-error-fondo: #fdecec;
+  --color-error-texto: #a12626;
+  --color-info-fondo: #e0f2fe;
+  --color-info-texto: #0369a1;
 
   /* --- Estados --- */
   --color-exito: #00a896;

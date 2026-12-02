@@ -177,7 +177,7 @@ function actualizarResolucionPasoAPaso() {
 
   var vars = obtenerVariablesPrincipales();
   if (!vars.x) {
-    contenedor.innerHTML = "<p style='color:#6f928d; padding:16px;'>Agrega al menos una variable numérica para ver la resolución paso a paso.</p>";
+    contenedor.innerHTML = "<p style='color:var(--color-texto-muted); padding:16px;'>Agrega al menos una variable numérica para ver la resolución paso a paso.</p>";
     return;
   }
 
@@ -185,7 +185,7 @@ function actualizarResolucionPasoAPaso() {
   var info = obtenerDatosCluster(vars);
   var n = info.matriz.length;
   if (n < 2) {
-    contenedor.innerHTML = "<p style='color:#6f928d; padding:16px;'>Se necesitan al menos 2 filas con datos numéricos completos.</p>";
+    contenedor.innerHTML = "<p style='color:var(--color-texto-muted); padding:16px;'>Se necesitan al menos 2 filas con datos numéricos completos.</p>";
     return;
   }
 
@@ -258,7 +258,7 @@ function actualizarResolucionPasoAPaso() {
   var notaVariables = p > 2 ? "<div class='paso-nota'>" + p + " variables en el cálculo: " + escaparHTML(nombres.join(", ")) + "</div>" : "";
   // si hay filas con alguna celda vacia, no entran (se avisa para que no sea sorpresa)
   if (n < datos.filas) {
-    notaVariables += "<div class='paso-nota' style='color:#b45309;'>Se usan " + n + " de " + datos.filas +
+    notaVariables += "<div class='paso-nota' style='color:var(--color-aviso-texto);'>Se usan " + n + " de " + datos.filas +
       " filas: las que tienen alguna celda vacía en estas variables no entran al cálculo.</div>";
   }
 
@@ -276,7 +276,7 @@ function actualizarResolucionPasoAPaso() {
   }
   cuerpos.media = notaVariables + htmlMedia +
         "<div style='margin-top:4px;'>Mediana: " + textoMediana.join(" · ") + "</div>" +
-        "<div style='color:#6f928d; font-size:11px;'>Moda: " + (textoModa.length ? textoModa.join(" · ") : "no hay (sin valores repetidos)") + "</div>";
+        "<div style='color:var(--color-texto-muted); font-size:11px;'>Moda: " + (textoModa.length ? textoModa.join(" · ") : "no hay (sin valores repetidos)") + "</div>";
 
   // --- 2. VARIANZA MUESTRAL ---
   var htmlVar = "";
@@ -296,7 +296,7 @@ function actualizarResolucionPasoAPaso() {
     var textoAtipicos = e3.fuera === 0 ? "sin outliers" : (e3.fuera + (e3.fuera === 1 ? " outlier" : " outliers"));
     htmlDesv += "<div><strong>" + escaparHTML(e3.nombre) + "</strong>: s = √" + redondear(e3.varianza, 1) + " = <strong>" + redondear(e3.desviacion, 2) + "</strong> · CV = " + redondear(e3.cv, 1) + "%</div>" +
       "<div>Q₁ = " + redondear(e3.q.q1, 1) + " · Q₃ = " + redondear(e3.q.q3, 1) + " → IQR = " + redondear(e3.iqr, 1) +
-      " · <span style='color:" + (e3.fuera === 0 ? "#047857" : "#b45309") + ";'>límites [" + redondear(e3.li, 1) + ", " + redondear(e3.ls, 1) + "] → " + textoAtipicos + "</span></div>";
+      " · <span style='color:" + (e3.fuera === 0 ? "var(--color-texto-marca)" : "var(--color-aviso-texto)") + ";'>límites [" + redondear(e3.li, 1) + ", " + redondear(e3.ls, 1) + "] → " + textoAtipicos + "</span></div>";
   }
   cuerpos.desviacion = htmlDesv;
 
@@ -365,7 +365,7 @@ function actualizarResolucionPasoAPaso() {
   cuerpos.correlacion =
         "<div>" + escaparHTML(nombreX) + " y " + escaparHTML(nombreY) + ": r = " + redondear(covM, 2) + " / (" + redondear(sX, 2) + " × " + redondear(sY, 2) + ") = <strong>" + redondear(r, 3) + "</strong></div>" +
         "<div>r² = <strong>" + redondear(r2, 3) + "</strong></div>" +
-        "<div style='color:#005953; font-weight:600; margin-top:4px;'>" + descrR + "</div>" +
+        "<div style='color:var(--color-texto-marca); font-weight:600; margin-top:4px;'>" + descrR + "</div>" +
         (p > 2 ? "<div style='margin-top:4px;'>Matriz de correlaciones (" + p + " variables):</div>" + matrizHTML("correlacion") : "");
 
   // --- 6. CLÚSTER (el algoritmo que esta elegido en el panel derecho) ---
@@ -409,9 +409,18 @@ function actualizarResolucionPasoAPaso() {
     if (algoritmo === "pam" || algoritmo === "clara") formulas.cluster = "J = Σ d(xᵢ, mₖ) ; " + formulas.cluster;
     if (algoritmo === "jerarquico" && calc.config.tipoJerarquico !== "divisivo") formulas.cluster += " ; " + textoEnlace(calc.config.enlace);
     if (infoAlg.desc) descripciones.cluster = infoAlg.desc;
-    cuerpos.cluster = notaVariables + infoAlg.paso(calc);
+    var notaZ = calc.estandarizado ? "<div class='paso-nota'>Datos estandarizados: cada variable se pasó a Z = (x − x̄) / s antes de agrupar " +
+      "(menú Datos → Estandarizar). Las tablas de abajo están en unidades Z.</div>" : "";
+    cuerpos.cluster = notaVariables + notaZ + infoAlg.paso(calc);
     cuerpos.silueta = cuerpoSilueta(calc);
     cuerpos.evaluacion = cuerpoEvaluacion(calc);
+  } else if (calc && calc.cancelado) {
+    datos.asignaciones = null; // que no queden los grupos de un calculo anterior
+    titulos.cluster = "Clúster (K=" + kValor + ")";
+    cuerpos.cluster = "<div class='paso-nota'>Cálculo cancelado: con " + calc.n + " filas este algoritmo tarda mucho. " +
+      "Usa K-Means, K-Medoids o CLARA, o presiona EJECUTAR y acepta el aviso para calcularlo igual.</div>";
+    cuerpos.silueta = "<div>Sin calcular.</div>";
+    cuerpos.evaluacion = "<div>Sin calcular.</div>";
   } else {
     titulos.cluster = "Clúster (K=" + kValor + ")";
     cuerpos.cluster = "<div>No se pudo ejecutar el clúster con estos datos.</div>";
@@ -495,6 +504,14 @@ function actualizarResolucionPasoAPaso() {
   for (var q = 0; q < catalogoFormulas.length; q++) {
     var item = catalogoFormulas[q];
     if (!item.activa) continue;
+    if (item.propia) {
+      // formula escrita por el usuario: se muestra tal cual, no se calcula
+      numero++;
+      html += armarTarjeta(item, numero, escaparHTML(item.nombre),
+        "<div class='paso-nota'>Fórmula agregada por el usuario; MultiStats no la calcula automáticamente.</div>",
+        escaparHTML(item.formula), escaparHTML(item.descripcion), false);
+      continue;
+    }
     if (cuerpos[item.id] === undefined) continue;
     numero++;
     var titulo = titulos[item.id] ? titulos[item.id] : item.nombre;
@@ -502,7 +519,7 @@ function actualizarResolucionPasoAPaso() {
   }
 
   if (numero === 0) {
-    html = "<p style='color:#6f928d; padding:16px;'>No hay fórmulas seleccionadas. Usa el botón <strong>Fórmulas</strong> para elegir cuáles mostrar.</p>";
+    html = "<p style='color:var(--color-texto-muted); padding:16px;'>No hay fórmulas seleccionadas. Usa el botón <strong>Fórmulas</strong> para elegir cuáles mostrar.</p>";
   }
 
   contenedor.innerHTML = html;
@@ -545,7 +562,9 @@ function actualizarInterpretacionAutomatica(grupos, centros, est, descrR, r, nom
       partes.push(nivel + " " + est[v].nombre.toLowerCase());
     }
     var lista = partes.length > 1 ? partes.slice(0, -1).join(", ") + " y " + partes[partes.length - 1] : partes.join("");
-    texto += "El Clúster " + (g + 1) + " (" + grupos[g].join(", ") + ") agrupa observaciones con " + lista + " que el promedio. ";
+    // con muchas observaciones solo se nombran las primeras (si no, el texto ocupa toda la columna)
+    var miembros = grupos[g].length <= 8 ? grupos[g].join(", ") : grupos[g].slice(0, 6).join(", ") + " y " + (grupos[g].length - 6) + " más";
+    texto += "El Clúster " + (g + 1) + " (" + miembros + ") agrupa observaciones con " + lista + " que el promedio. ";
   }
   if (descrR) texto += descrR + " entre " + nombreX.toLowerCase() + " y " + nombreY.toLowerCase() + " (r=" + redondear(r, 3) + "). ";
   texto += "Ojo: el clúster solo encuentra grupos, no demuestra que una variable cause la otra.";
@@ -601,14 +620,21 @@ function dibujarPanelFormulas() {
   for (var i = 0; i < catalogoFormulas.length; i++) {
     var item = catalogoFormulas[i];
     html += "<li class='formulas-item" + (item.activa ? "" : " formulas-item--apagada") + "'>";
+    var nombreItem = item.propia ? escaparHTML(item.nombre) + " <em>(propia)</em>" : item.nombre;
     html += "<label class='formulas-check'><input type='checkbox'" + (item.activa ? " checked" : "") +
-      " onchange='activarFormula(" + i + ", this.checked)'> <span class='formulas-nombre'>" + item.nombre + "</span></label>";
+      " onchange='activarFormula(" + i + ", this.checked)'> <span class='formulas-nombre'>" + nombreItem + "</span></label>";
     html += "<span class='formulas-mover'>" +
       "<button type='button' title='Subir' onclick='moverFormula(" + i + ", -1)'" + (i === 0 ? " disabled" : "") + ">▲</button>" +
       "<button type='button' title='Bajar' onclick='moverFormula(" + i + ", 1)'" + (i === catalogoFormulas.length - 1 ? " disabled" : "") + ">▼</button>" +
+      (item.propia ? "<button type='button' title='Eliminar' onclick='eliminarFormulaPropia(" + i + ")'>✕</button>" : "") +
       "</span>";
-    html += "<code class='formulas-codigo'>" + item.formula + "</code>";
-    html += "<span class='formulas-desc'>" + item.descripcion + "</span>";
+    if (item.propia) {
+      html += "<code class='formulas-codigo'>" + escaparHTML(item.formula) + "</code>";
+      html += "<span class='formulas-desc'>" + escaparHTML(item.descripcion) + "</span>";
+    } else {
+      html += "<code class='formulas-codigo'>" + item.formula + "</code>";
+      html += "<span class='formulas-desc'>" + item.descripcion + "</span>";
+    }
     html += "</li>";
   }
   html += "</ul>";
@@ -617,6 +643,7 @@ function dibujarPanelFormulas() {
     "<button type='button' class='dash-btn-outline' onclick='marcarTodasFormulas(true)'>Marcar todas</button>" +
     "<button type='button' class='dash-btn-outline' onclick='marcarTodasFormulas(false)'>Quitar todas</button>" +
     "<button type='button' class='dash-btn-outline' onclick='restablecerFormulas()'>Restablecer</button>" +
+    "<button type='button' class='dash-btn-outline' onclick='agregarFormulaPropia()'>Agregar fórmula propia…</button>" +
     "</div>";
 
   panel.innerHTML = html;
@@ -645,6 +672,42 @@ function aplicarCambioFormulas() {
 function activarFormula(indice, valor) {
   if (!catalogoFormulas[indice]) return;
   catalogoFormulas[indice].activa = valor;
+  registrarCambio("Fórmula «" + catalogoFormulas[indice].nombre + "» " + (valor ? "incluida" : "quitada") + " de la resolución");
+  aplicarCambioFormulas();
+}
+
+// El usuario puede escribir su propia formula (por ejemplo una que vio en clase).
+// Se muestra como tarjeta en la resolucion, pero no se calcula.
+function agregarFormulaPropia() {
+  pedirDatos("Agregar fórmula propia", [
+    { etiqueta: "Nombre", valor: "", ayuda: "Ejemplo: Coeficiente de variación" },
+    { etiqueta: "Fórmula", valor: "", ayuda: "Ejemplo: CV = s / x̄ · 100" },
+    { etiqueta: "Descripción (opcional)", valor: "" }
+  ], function (v) {
+    var nombre = v[0].trim();
+    var expresion = v[1].trim();
+    var descripcion = v[2].trim();
+    if (nombre === "" || expresion === "") return "Escribe el nombre y la fórmula.";
+    catalogoFormulas.push({
+      id: "propia-" + Date.now(),
+      nombre: nombre,
+      formula: expresion,
+      descripcion: descripcion === "" ? "Fórmula agregada por el usuario." : descripcion,
+      grupo: "media",
+      activa: true,
+      propia: true
+    });
+    registrarCambio("Se agregó la fórmula propia «" + nombre + "»");
+    aplicarCambioFormulas();
+  });
+}
+
+function eliminarFormulaPropia(indice) {
+  var item = catalogoFormulas[indice];
+  if (!item || !item.propia) return;
+  if (!confirm("¿Eliminar la fórmula «" + item.nombre + "»?")) return;
+  catalogoFormulas.splice(indice, 1);
+  registrarCambio("Se eliminó la fórmula propia «" + item.nombre + "»");
   aplicarCambioFormulas();
 }
 
@@ -668,6 +731,7 @@ function restablecerFormulas() {
   catalogoFormulas = JSON.parse(catalogoOriginal);
   variablesElegidas = { x: null, y: null };
   variablesExcluidas = [];
+  registrarCambio("Se restablecieron las fórmulas (se quitaron las propias)");
   aplicarCambioFormulas();
 }
 
@@ -683,9 +747,10 @@ function elegirVariable(eje, nombre) {
 
 // Guarda en el navegador que formulas estan activas, el orden y las variables
 function guardarConfigFormulas() {
-  var config = { orden: [], variables: variablesElegidas, excluidas: variablesExcluidas };
+  var config = { orden: [], variables: variablesElegidas, excluidas: variablesExcluidas, propias: [] };
   for (var i = 0; i < catalogoFormulas.length; i++) {
     config.orden.push({ id: catalogoFormulas[i].id, activa: catalogoFormulas[i].activa });
+    if (catalogoFormulas[i].propia) config.propias.push(catalogoFormulas[i]);
   }
   try {
     localStorage.setItem("multistats_formulas", JSON.stringify(config));
@@ -710,6 +775,13 @@ function cargarConfigFormulas() {
     return;
   }
   if (!config || !config.orden) return;
+
+  // las formulas propias se vuelven a poner en el catalogo
+  if (config.propias) {
+    for (var p = 0; p < config.propias.length; p++) {
+      if (config.propias[p] && config.propias[p].propia) catalogoFormulas.push(config.propias[p]);
+    }
+  }
 
   // armamos la lista otra vez en el orden guardado
   var nuevaLista = [];
@@ -822,20 +894,19 @@ if (typeof document !== "undefined" && document.addEventListener) {
   });
 }
 
-// Pregunta una cantidad y la pone en la cajita de la tabla. Devuelve false si cancela
-function pedirCantidad(mensaje, idInput) {
+// Pregunta una cantidad en el formulario pequeño, la pone en la cajita de la tabla
+// y despues llama a alAceptar (agregarVariasFilas o agregarVariasColumnas)
+function pedirCantidad(mensaje, idInput, alAceptar) {
   var input = document.getElementById(idInput);
-  if (typeof window.prompt !== "function") return true; // sin prompt usamos lo que hay en la cajita
   var actual = input && input.value ? input.value : "1";
-  var respuesta = window.prompt(mensaje, actual);
-  if (respuesta === null) return false;
-  var cant = parseInt(respuesta, 10);
-  if (isNaN(cant) || cant < 1) {
-    if (typeof window.mostrarToast === "function") window.mostrarToast("Escribe un número mayor o igual a 1.", "error");
-    return false;
-  }
-  if (input) input.value = cant;
-  return true;
+  pedirDatos("Agregar a la tabla", [
+    { etiqueta: mensaje, valor: actual, tipo: "number", ayuda: "Entre 1 y 50." }
+  ], function (v) {
+    var cant = parseInt(v[0], 10);
+    if (isNaN(cant) || cant < 1) return "Escribe un número mayor o igual a 1.";
+    if (input) input.value = cant;
+    alAceptar();
+  });
 }
 
 // Ejecución de acciones reales de los menús
@@ -858,9 +929,9 @@ function ejecutarAccionMenu(accion) {
   } else if (accion === "deshacer") {
     if (typeof deshacerCambio === "function") deshacerCambio();
   } else if (accion === "agregar-fila") {
-    if (pedirCantidad("¿Cuántas filas deseas agregar?", "input-cant-filas")) agregarVariasFilas();
+    pedirCantidad("¿Cuántas filas deseas agregar?", "input-cant-filas", agregarVariasFilas);
   } else if (accion === "agregar-columna") {
-    if (pedirCantidad("¿Cuántas columnas deseas agregar?", "input-cant-columnas")) agregarVariasColumnas();
+    pedirCantidad("¿Cuántas columnas deseas agregar?", "input-cant-columnas", agregarVariasColumnas);
   } else if (accion === "color-encabezado") {
     var inputColor = document.getElementById("input-color-encabezado");
     if (inputColor && inputColor.click) inputColor.click();
@@ -890,6 +961,16 @@ function ejecutarAccionMenu(accion) {
       tbl.scrollIntoView({ behavior: "smooth" });
       tbl.focus();
     }
+  } else if (accion === "pantalla-inicio") {
+    mostrarInicio();
+  } else if (accion === "guardar-proyecto") {
+    guardarProyecto();
+  } else if (accion === "abrir-proyecto") {
+    abrirProyecto();
+  } else if (accion === "cargar-ejemplo") {
+    cargarDatosEjemplo();
+  } else if (accion === "exportar-resumen") {
+    exportarResumenCSV();
   } else if (accion === "toggle-estandarizar") {
     var chk = document.getElementById("check-estandarizar");
     if (chk) chk.checked = !chk.checked;
@@ -975,7 +1056,7 @@ function generarGraficoEnTab(tipo) {
 
   var vars = obtenerVariablesPrincipales();
   if (!vars.x) {
-    contenedor.innerHTML = "<p style='color:#6f928d;'>Se necesita al menos una variable numérica.</p>";
+    contenedor.innerHTML = "<p style='color:var(--color-texto-muted);'>Se necesita al menos una variable numérica.</p>";
     return;
   }
 
@@ -986,7 +1067,7 @@ function generarGraficoEnTab(tipo) {
     var colCaja = vars.y ? vars.y : vars.x;
     var valoresCaja = valoresNumericosValidos(colCaja.valores);
     if (valoresCaja.length < 2) {
-      contenedor.innerHTML = "<p style='color:#6f928d;'>Datos insuficientes para graficar.</p>";
+      contenedor.innerHTML = "<p style='color:var(--color-texto-muted);'>Datos insuficientes para graficar.</p>";
       return;
     }
     svgCard = dibujarCaja(valoresCaja, colCaja.nombre);
@@ -1000,12 +1081,12 @@ function generarGraficoEnTab(tipo) {
         return;
       }
     }
-    contenedor.innerHTML = "<p style='color:#6f928d;'>Este gráfico necesita 2 variables numéricas (con una sola variable mira la tarjeta del clúster).</p>";
+    contenedor.innerHTML = "<p style='color:var(--color-texto-muted);'>Este gráfico necesita 2 variables numéricas (con una sola variable mira la tarjeta del clúster).</p>";
     return;
   } else if (tipo === "dispersion") {
     var pares = paresValidos(vars.x, vars.y);
     if (pares.n < 2) {
-      contenedor.innerHTML = "<p style='color:#6f928d;'>Datos insuficientes para graficar.</p>";
+      contenedor.innerHTML = "<p style='color:var(--color-texto-muted);'>Datos insuficientes para graficar.</p>";
       return;
     }
     var reg = regresionSimple(pares.x, pares.y);
@@ -1016,7 +1097,8 @@ function generarGraficoEnTab(tipo) {
     if (calc && calc.res) {
       var esMedoide = usaMedoides(calc.config.algoritmo);
       var centrosGraf = calc.res.medoides ? calc.res.medoides : calc.res.centroides;
-      svgCard = dibujarClusters(calc.matriz, calc.res.asignaciones, [vars.x.nombre, vars.y.nombre], centrosGraf, esMedoide);
+      var ejes = calc.estandarizado ? [vars.x.nombre + " (Z)", vars.y.nombre + " (Z)"] : [vars.x.nombre, vars.y.nombre];
+      svgCard = dibujarClusters(calc.matriz, calc.res.asignaciones, ejes, centrosGraf, esMedoide);
       // en el jerarquico tambien va el dendrograma
       if (calc.res.arbol) {
         if (svgCard) contenedor.appendChild(svgCard);
@@ -1032,6 +1114,22 @@ function generarGraficoEnTab(tipo) {
   if (svgCard) {
     contenedor.appendChild(svgCard);
   }
+}
+
+// Word no entiende las variables de CSS (var(--...)): se cambian por los colores del tema claro
+var coloresWord = {
+  "--color-texto-marca": "#005953", "--color-texto-acento": "#0f766e", "--color-texto": "#132e2b",
+  "--color-titulo": "#1e293b", "--color-texto-suave": "#4a6b66", "--color-texto-gris": "#64748b",
+  "--color-texto-muted": "#6f928d", "--color-aviso-texto": "#92400e", "--color-error-texto": "#a12626",
+  "--color-borde": "#cfe6e2", "--color-superficie": "#ffffff", "--color-superficie-suave": "#f4faf8",
+  "--color-primario-suave": "#e6f7f5", "--color-aviso-fondo": "#fffbeb"
+};
+
+function quitarVariablesCSS(html) {
+  return html.replace(/var\((--[a-z0-9-]+)(,\s*([^)]*))?\)/g, function (todo, nombre, resto, respaldo) {
+    if (coloresWord[nombre]) return coloresWord[nombre];
+    return respaldo ? respaldo : "inherit";
+  });
 }
 
 // Exportar resolución a archivo Word (.doc)
@@ -1075,7 +1173,7 @@ function exportarResolucionWord() {
     "<body><h2>MultiStats · Resolución Paso a Paso</h2>" +
     "<p><strong>Universidad Nacional del Altiplano - Facultad de Ingeniería Estadística e Informática</strong></p>" +
     "<hr><h3>1. Tabla de datos</h3>" + tablaDatos + tablaRes +
-    "<h3>" + (tablaRes ? "3" : "2") + ". Resolución paso a paso</h3>" + contenido.innerHTML + "</body></html>";
+    "<h3>" + (tablaRes ? "3" : "2") + ". Resolución paso a paso</h3>" + quitarVariablesCSS(contenido.innerHTML) + "</body></html>";
 
   var blob = new Blob([html], { type: "application/msword;charset=utf-8" });
   var url = URL.createObjectURL(blob);
@@ -1119,13 +1217,22 @@ function ejecutarClusteringDashboard(sinSortear) {
     return;
   }
 
-  var info = obtenerDatosCluster(vars);
+  var info = prepararDatosCluster(vars);
   var n = info.matriz.length;
-  var k = leerParametrosDashboard(n).k;
+  var config = leerParametrosDashboard(n);
+  var k = config.k;
 
   // en modo aleatorio cada vez que se ejecuta se sortean otros centroides iniciales
+  // (si hay semilla, siempre los mismos)
+  reiniciarAzar();
   if (inicialesCluster.modo === "aleatorio" && sinSortear !== true) {
     inicialesCluster.aleatorios = sortearIndices(n, k);
+    inicialesCluster.intentos = 1;
+    // K-Means y K-Medoids: se prueban 10 sorteos y se queda el mejor (si no es muy lento)
+    if ((config.algoritmo === "kmeans" || config.algoritmo === "kmedoids") && n > k) {
+      inicialesCluster.aleatorios = elegirMejorInicio(info.matriz, config, 10, inicialesCluster.aleatorios);
+      inicialesCluster.intentos = 10;
+    }
   }
 
   var inicio = (window.performance && window.performance.now) ? window.performance.now() : Date.now();
@@ -1246,12 +1353,16 @@ function cambiarK(delta) {
 // Inicialización de los eventos del dashboard
 function inicializarDashboardEventos() {
   cargarConfigFormulas(); // formulas y orden que el usuario dejo la ultima vez
+  if (typeof cargarHistorialCambios === "function") cargarHistorialCambios();
   dibujarTabla();
   actualizarResolucionPasoAPaso();
   dibujarTablaResultados();
 
   var btnEjecutar = document.getElementById("dash-btn-ejecutar");
-  if (btnEjecutar) btnEjecutar.addEventListener("click", ejecutarClusteringDashboard);
+  if (btnEjecutar) btnEjecutar.addEventListener("click", function () {
+    respuestaCalculoLento = {}; // con el boton se vuelve a preguntar si el calculo es lento
+    ejecutarClusteringDashboard();
+  });
 
   var btnReiniciar = document.getElementById("dash-btn-reiniciar");
   if (btnReiniciar) btnReiniciar.addEventListener("click", reiniciarDashboard);
@@ -1351,7 +1462,7 @@ function ejecutarMetodo(accion) {
   } else if (accion === "matriz") {
     ejecutarAccionMenu("matriz-correlaciones");
   } else if (accion === "pca") {
-    ejecutarAccionMenu("matriz-correlaciones");
+    accionesMenu.pca();
   } else if (accion === "limpieza") {
     // antes borraba filas directo; ahora primero muestra el diagnostico
     mostrarDiagnosticoLimpieza();

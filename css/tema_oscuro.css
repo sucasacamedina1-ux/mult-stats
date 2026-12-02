@@ -1,0 +1,85 @@
+/* Modo oscuro de MultiStats
+   Se activa con el boton del sol/luna (arriba a la derecha), que le pone la clase
+   "tema-oscuro" a la etiqueta <html>. Aqui solo se cambian los colores de variables.css;
+   el resto del CSS ya usa esas variables.
+   Solo para la pantalla: al imprimir o exportar el reporte sale con el tema claro. */
+
+@media screen {
+  html.tema-oscuro {
+    /* encabezado: el mismo verde de la marca, un poco mas oscuro */
+    --color-header: #00433e;
+    --color-header-oscuro: #003430;
+
+    --color-primario: #0f8a80;
+    --color-primario-hover: #0a7369;
+    --color-primario-suave: #17342f;
+
+    /* fondos */
+    --color-fondo-app: #0d1716;
+    --color-fondo: #111e1d;
+    --color-superficie: #152423;
+    --color-superficie-suave: #1a2d2b;
+
+    /* bordes y lineas */
+    --color-borde: #2a4441;
+    --color-borde-suave: #213835;
+    --color-borde-fuerte: #3e625d;
+    --color-linea: #2a4441;
+
+    /* tabla */
+    --color-tabla-head-bg: #00433e;
+    --color-tabla-fila-par: #152423;
+    --color-tabla-fila-impar: #182a28;
+    --color-tabla-hover: #1f3a36;
+
+    /* textos */
+    --color-texto: #e2efed;
+    --color-titulo: #eef6f5;
+    --color-texto-suave: #a9c4bf;
+    --color-texto-gris: #9fb3b0;
+    --color-texto-muted: #7d9e98;
+    --color-texto-marca: #5eead4;
+    --color-texto-acento: #5eead4;
+
+    /* avisos */
+    --color-exito-fondo: #17342f;
+    --color-exito-texto: #5eead4;
+    --color-aviso-fondo: #3a2e10;
+    --color-aviso-texto: #fcd34d;
+    --color-error-fondo: #3b1717;
+    --color-error-texto: #fca5a5;
+    --color-info-fondo: #0f2a3a;
+    --color-info-texto: #7dd3fc;
+
+    /* graficos: colores mas claros para que resalten sobre el fondo oscuro */
+    --graf-azul: #2dd4bf;
+    --graf-purpura: #c4b5fd;
+    --graf-esmeralda: #34d399;
+    --graf-coral: #fb7185;
+    --graf-rejilla: #24403c;
+
+    --sombra-card: 0 1px 3px rgba(0, 0, 0, 0.4);
+    --sombra-md: 0 4px 12px rgba(0, 0, 0, 0.45);
+
+    color-scheme: dark; /* barras de desplazamiento y calendarios oscuros */
+  }
+
+  /* las cajas de texto y listas toman los colores del tema */
+  html.tema-oscuro input,
+  html.tema-oscuro select,
+  html.tema-oscuro textarea {
+    background-color: var(--color-superficie-suave);
+    color: var(--color-texto);
+    border-color: var(--color-borde);
+  }
+
+  /* las celdas de la tabla de datos */
+  html.tema-oscuro td input {
+    background-color: transparent;
+  }
+
+  /* el fondo oscuro detras de las ventanas */
+  html.tema-oscuro .dash-modal-overlay {
+    background: rgba(0, 0, 0, 0.6);
+  }
+}

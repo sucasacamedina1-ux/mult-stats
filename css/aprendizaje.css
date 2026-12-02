@@ -43,7 +43,7 @@
   height: 24px;
   border-radius: 50%;
   background: var(--color-fondo, #f0fdfa);
-  color: var(--color-primario, #0f766e);
+  color: var(--color-texto-marca);
   font-size: 12px;
   font-weight: 700;
 }

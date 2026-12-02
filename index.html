@@ -20,6 +20,9 @@
   <link rel="stylesheet" href="css/graficos.css">
   <link rel="stylesheet" href="css/resultados.css">
   <link rel="stylesheet" href="css/formato_dashboard.css">
+  <link rel="stylesheet" href="css/inicio.css">
+  <link rel="stylesheet" href="css/tema_oscuro.css">
+  <script src="js/base/tema.js"></script>
 </head>
 <body class="dashboard-modo">
 
@@ -27,7 +30,7 @@
   <header class="dash-header">
     <div class="dash-header-izq">
       <span class="dash-badge-una">UNA</span>
-      <img src="assets/logo.jpg" alt="Logo MultiStats" class="dash-logo-mini">
+      <img src="assets/logo.jpg" alt="Logo MultiStats (abre la pantalla de inicio)" class="dash-logo-mini" title="Pantalla de inicio" style="cursor:pointer;" onclick="mostrarInicio()">
       <div class="dash-header-titulos">
         <div class="dash-app-nombre">
           <span class="dash-nombre-multi">Multi</span><span class="dash-nombre-stats">Stats</span>
@@ -44,6 +47,19 @@
       <div class="dash-menu-item">
         <button type="button" class="dash-menu-link" onclick="toggleDropdownMenu('menu-archivo', event)">Archivo ▾</button>
         <div id="menu-archivo" class="dash-dropdown">
+          <button type="button" class="dash-dropdown-link" onclick="ejecutarAccionMenu('pantalla-inicio')">
+            <span>Pantalla de inicio</span>
+          </button>
+          <button type="button" class="dash-dropdown-link" onclick="ejecutarAccionMenu('abrir-proyecto')">
+            <span>Abrir proyecto o archivo…</span>
+          </button>
+          <button type="button" class="dash-dropdown-link" onclick="ejecutarAccionMenu('guardar-proyecto')">
+            <span>Guardar proyecto…</span>
+          </button>
+          <div class="dash-dropdown-separador"></div>
+          <button type="button" class="dash-dropdown-link" onclick="ejecutarAccionMenu('cargar-ejemplo')">
+            <span>Cargar datos de ejemplo</span>
+          </button>
           <button type="button" class="dash-dropdown-link" onclick="ejecutarAccionMenu('importar-csv')">
             <span>Importar archivo (CSV o Excel)...</span>
           </button>
@@ -53,8 +69,14 @@
           <button type="button" class="dash-dropdown-link" onclick="ejecutarAccionMenu('exportar-excel')">
             <span>Exportar a Excel (.xlsx)</span>
           </button>
+          <button type="button" class="dash-dropdown-link" onclick="ejecutarAccionMenu('exportar-resumen')">
+            <span>Exportar resumen descriptivo (CSV)</span>
+          </button>
+          <button type="button" class="dash-dropdown-link" onclick="exportarReporteWord()">
+            <span>Exportar reporte a Word (con gráficos)</span>
+          </button>
           <button type="button" class="dash-dropdown-link" onclick="ejecutarAccionMenu('exportar-word')">
-            <span>Exportar a Word (.doc)</span>
+            <span>Exportar resolución paso a paso a Word</span>
           </button>
           <button type="button" class="dash-dropdown-link" onclick="ejecutarAccionMenu('imprimir-pdf')">
             <span>Imprimir / Guardar como PDF</span>
@@ -72,6 +94,9 @@
         <div id="menu-editar" class="dash-dropdown">
           <button type="button" class="dash-dropdown-link" onclick="ejecutarAccionMenu('deshacer')">
             <span>Deshacer último cambio</span>
+          </button>
+          <button type="button" class="dash-dropdown-link" onclick="mostrarHistorialCambios(); mostrarSeccion('resultados')">
+            <span>Historial de cambios</span>
           </button>
           <div class="dash-dropdown-separador"></div>
           <button type="button" class="dash-dropdown-link" onclick="ejecutarAccionMenu('agregar-fila')">
@@ -97,6 +122,16 @@
           <button type="button" class="dash-dropdown-link" onclick="ejecutarAccionMenu('ir-tabla')">
             <span>Ir a la Tabla de datos</span>
           </button>
+          <button type="button" class="dash-dropdown-link" onclick="mostrarVistaVariables()">
+            <span>Vista de variables (nombre, tipo, etiqueta)</span>
+          </button>
+          <button type="button" class="dash-dropdown-link" onclick="calcularNuevaVariable()">
+            <span>Calcular nueva variable…</span>
+          </button>
+          <button type="button" class="dash-dropdown-link" onclick="recodificarEnRangos()">
+            <span>Recodificar en rangos…</span>
+          </button>
+          <div class="dash-dropdown-separador"></div>
           <div class="dash-dropdown-separador"></div>
           <button type="button" class="dash-dropdown-link" onclick="ejecutarAccionMenu('diagnostico-limpieza')">
             <span>Diagnóstico de limpieza (perdidos y duplicados)</span>
@@ -262,11 +297,12 @@
 
         <!-- Área de reporte analítico (para resultados de Analizar) -->
         <div id="dash-area-reporte" class="dash-reporte-contenedor" style="display:none;">
-          <div class="res-encabezado-seccion" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; border-bottom:1px solid #cfe6e2; padding-bottom:8px;">
-            <h3 style="margin:0; font-size:14px; font-weight:700; color:#005953;">Reporte de Resultados Analíticos</h3>
+          <div class="res-encabezado-seccion" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; border-bottom:1px solid var(--color-borde); padding-bottom:8px;">
+            <h3 style="margin:0; font-size:14px; font-weight:700; color:var(--color-texto-marca);">Reporte de Resultados Analíticos</h3>
             <div class="res-acciones" id="res-acciones" style="display:flex; gap:8px;">
               <button type="button" id="btn-limpiar-resultados" class="dash-btn-outline" title="Limpiar reporte">Limpiar reporte</button>
               <button type="button" id="btn-imprimir-resultados" class="dash-btn-outline" title="Imprimir reporte">Imprimir reporte</button>
+              <button type="button" class="dash-btn-outline" title="Exportar el reporte con sus gráficos a Word" onclick="exportarReporteWord()">Exportar a Word</button>
             </div>
           </div>
           <div id="panel-resultados">
@@ -373,6 +409,11 @@
               <button type="button" id="dash-k-down" class="dash-step-btn" title="Disminuir K">▼</button>
             </div>
           </div>
+        </div>
+
+        <div class="dash-campo">
+          <label class="dash-campo-label" for="dash-input-semilla">Semilla (opcional, para repetir el resultado)</label>
+          <input type="number" id="dash-input-semilla" class="dash-input-num" placeholder="(opcional)">
         </div>
 
         <div class="dash-campo">
@@ -668,24 +709,36 @@
   <script src="js/datos/validacion.js"></script>
   <script src="js/datos/importacion.js"></script>
   <script src="js/datos/exportacion.js"></script>
+  <script src="js/datos/variables.js"></script>
   <script src="js/estadistica/descriptiva.js"></script>
   <script src="js/estadistica/frecuencias.js"></script>
   <script src="js/estadistica/agrupados.js"></script>
   <script src="js/estadistica/multivariado.js"></script>
   <script src="js/estadistica/regresion.js"></script>
   <script src="js/estadistica/inferencia.js"></script>
+  <script src="js/estadistica/pca.js"></script>
+  <script src="js/estadistica/noparametricas.js"></script>
+  <script src="js/estadistica/normalidad.js"></script>
+  <script src="js/estadistica/anova.js"></script>
   <script src="js/aprendizaje/distancias.js"></script>
   <script src="js/aprendizaje/kmeans.js"></script>
   <script src="js/aprendizaje/kmedoids.js"></script>
   <script src="js/aprendizaje/jerarquico.js"></script>
   <script src="js/aprendizaje/pam.js"></script>
   <script src="js/aprendizaje/evaluacion.js"></script>
+  <script src="js/aprendizaje/dbscan.js"></script>
+  <script src="js/aprendizaje/comparar.js"></script>
   <script src="js/graficos/graficos.js"></script>
+  <script src="js/graficos/graficos_extra.js"></script>
   <script src="js/resultados/resultados.js"></script>
+  <script src="js/resultados/exportar_reporte.js"></script>
   <script src="js/aprendizaje/pasos_cluster.js"></script>
   <script src="js/aprendizaje/pasos.js"></script>
   <script src="js/principal.js"></script>
   <script src="js/base/navegacion.js"></script>
+  <script src="js/base/formulario.js"></script>
+  <script src="js/base/inicio.js"></script>
   <script src="js/base/submenus.js"></script>
+  <script src="js/base/menu_extra.js"></script>
 </body>
 </html>
