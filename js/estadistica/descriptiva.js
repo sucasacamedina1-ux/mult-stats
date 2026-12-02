@@ -191,6 +191,21 @@ function curtosis(valores) {
   return parte1 * parte2 - parte3;
 }
 
+// Atipicos con la regla de Tukey: fuera de [Q1 − 1.5·IQR , Q3 + 1.5·IQR]
+function atipicosIQR(valores) {
+  if (valores.length < 4) return { inferior: null, superior: null, valores: [] };
+  var q = cuartiles(valores);
+  var iqr = q.q3 - q.q1;
+  var li = q.q1 - 1.5 * iqr;
+  var ls = q.q3 + 1.5 * iqr;
+  var fuera = [];
+  for (var i = 0; i < valores.length; i++) {
+    if (valores[i] < li || valores[i] > ls) fuera.push(valores[i]);
+  }
+  fuera.sort(function (a, b) { return a - b; });
+  return { inferior: li, superior: ls, valores: fuera };
+}
+
 // Resumen completo univariado
 function resumenUnivariado(valores) {
   var n = valores.length;

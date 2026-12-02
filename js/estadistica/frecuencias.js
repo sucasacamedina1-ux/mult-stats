@@ -3,20 +3,46 @@
 // Frecuencias para variable categórica o numérica discreta
 function tablaFrecuencias(valores) {
   var conteo = {};
+  var escrituras = {}; // como se escribio cada categoria (Puno, PUNO...) y cuantas veces
   var total = 0;
 
   for (var i = 0; i < valores.length; i++) {
     var v = valores[i];
-    if (v === null || v === undefined || v === "") continue;
-    if (conteo[v] === undefined) conteo[v] = 0;
-    conteo[v]++;
+    if (v === null || v === undefined) continue;
+    // "NA", "sin dato", "?"... son valores perdidos, no una categoria mas
+    if (typeof esValorPerdido === "function" && esValorPerdido(v)) continue;
+    // " Puno" y "Puno" son la misma categoria, y "3", "3.0" y 3 son el mismo numero
+    var clave = v;
+    if (typeof v === "string") {
+      v = v.trim();
+      if (v === "") continue;
+      if (!isNaN(Number(v))) {
+        v = Number(v);
+        clave = v;
+      } else {
+        // "PUNO" y "Puno" son la misma ciudad: se cuentan juntas
+        clave = v.toLowerCase();
+        if (escrituras[clave] === undefined) escrituras[clave] = {};
+        escrituras[clave][v] = (escrituras[clave][v] || 0) + 1;
+      }
+    }
+    if (conteo[clave] === undefined) conteo[clave] = 0;
+    conteo[clave]++;
     total++;
   }
 
   var filas = [];
   for (var clave in conteo) {
+    // para mostrar se usa la forma en que mas veces se escribio
+    var mostrar = clave;
+    if (escrituras[clave]) {
+      var mas = 0;
+      for (var forma in escrituras[clave]) {
+        if (escrituras[clave][forma] > mas) { mas = escrituras[clave][forma]; mostrar = forma; }
+      }
+    }
     filas.push({
-      valor: isNaN(Number(clave)) ? clave : Number(clave),
+      valor: isNaN(Number(mostrar)) ? mostrar : Number(mostrar),
       absoluta: conteo[clave],
       relativa: total > 0 ? (conteo[clave] / total) : 0,
       porcentual: total > 0 ? ((conteo[clave] / total) * 100) : 0

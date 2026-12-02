@@ -218,3 +218,25 @@ function datosRegresionMultiple(colY, columnasX) {
 
   return { y: y, columnasX: columnas, n: y.length };
 }
+// Diagnostico de los residuos de una regresion
+// SSE = suma de residuos al cuadrado · RMSE = raiz del error cuadratico medio = √(SSE / n)
+// Durbin-Watson: DW = Σ(eᵢ - eᵢ₋₁)² / Σeᵢ²  (va de 0 a 4; cerca de 2 = sin autocorrelacion)
+function diagnosticoResiduos(residuos) {
+  var n = residuos.length;
+  if (n < 2) return null;
+  var sse = 0;
+  var numerador = 0;
+  for (var i = 0; i < n; i++) {
+    sse += residuos[i] * residuos[i];
+    if (i > 0) numerador += Math.pow(residuos[i] - residuos[i - 1], 2);
+  }
+  var dw = sse > 0 ? numerador / sse : null;
+  var texto = "no se puede calcular (todos los residuos son 0)";
+  if (dw !== null) {
+    // es solo una guia: para decidir se usan las tablas de Durbin-Watson
+    if (dw < 1.5) texto = "posible autocorrelación positiva de los residuos";
+    else if (dw > 2.5) texto = "posible autocorrelación negativa de los residuos";
+    else texto = "sin señal de autocorrelación (cerca de 2)";
+  }
+  return { sse: sse, rmse: Math.sqrt(sse / n), dw: dw, numerador: numerador, interpretacion: texto };
+}

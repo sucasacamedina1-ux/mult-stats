@@ -6,37 +6,27 @@
 //   - Intervalo de confianza para una proporción (aproximación normal)
 //   - Prueba t para la pendiente de una regresión simple
 
-// Aproximación de la función gamma (Lanczos)
-function gammaLanczos(z) {
-  var g = 7;
-  var C = [
-    0.99999999999980993,
-    676.5203681218851,
-    -1259.1392167224028,
-    771.32342877765313,
-    -176.61502916214059,
-    12.507343278686905,
-    -0.13857109526572012,
-    9.9843695780195716e-6,
-    1.5056327351493116e-7
-  ];
-  if (z < 0.5) {
-    return Math.PI / (Math.sin(Math.PI * z) * gammaLanczos(1 - z));
-  }
+// Logaritmo de la funcion gamma (aproximacion de Lanczos)
+function logGamma(z) {
+  var c = [676.5203681218851, -1259.1392167224028, 771.3234287776531, -176.6150291621406,
+    12.507343278686905, -0.13857109526572012, 9.984369578019572e-6, 1.5056327351493116e-7];
+  if (z < 0.5) return Math.log(Math.PI) - Math.log(Math.sin(Math.PI * z)) - logGamma(1 - z);
   z -= 1;
-  var x = C[0];
-  for (var i = 1; i < g + 2; i++) {
-    x += C[i] / (z + i);
-  }
-  var t = z + g + 0.5;
-  return Math.sqrt(2 * Math.PI) * Math.pow(t, z + 0.5) * Math.exp(-t) * x;
+  var x = 0.99999999999980993;
+  for (var i = 0; i < c.length; i++) x += c[i] / (z + i + 1);
+  var t = z + c.length - 0.5;
+  return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(x);
 }
 
 // Función beta incompleta regularizada (para la t de Student)
+// Ojo: aqui van los LOGARITMOS de gamma: ln Γ(a+b) − ln Γ(a) − ln Γ(b).
+// Antes se restaban las gammas sin logaritmo y el p-valor y el t critico salian mal.
 function betaIncompletaRegularizada(x, a, b) {
   if (x < 0 || x > 1) return null;
+  if (x === 0) return 0;
+  if (x === 1) return 1;
   var bt = Math.exp(
-    gammaLanczos(a + b) - gammaLanczos(a) - gammaLanczos(b) +
+    logGamma(a + b) - logGamma(a) - logGamma(b) +
     a * Math.log(x) + b * Math.log(1 - x)
   );
   if (x < (a + 1) / (a + b + 2)) {
