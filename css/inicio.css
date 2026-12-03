@@ -339,4 +339,5 @@ body.inicio-abierto {
 
 @media print {
   .inicio-fondo { display: none; }
+  body.inicio-abierto { overflow: visible; } /* si quedo abierta, no corta lo que se imprime */
 }

@@ -669,9 +669,11 @@ body.dashboard-modo {
 /* Área de gráficos dentro de la tarjeta de resolución */
 .dash-graf-contenedor {
   min-height: 320px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+}
+
+/* el grafico de las pestañas usa todo el ancho (antes se encogia al centro) */
+.dash-graf-contenedor > .graf-tarjeta {
+  margin: 0;
 }
 
 /* --- Columna Derecha: Panel de Parámetros e Interpretación --- */
@@ -1665,4 +1667,159 @@ body.dashboard-modo {
 /* los titulos de grupo del menu Analizar separan los temas */
 #menu-analizar .dash-dropdown-grupo {
   padding-top: 8px;
+}
+
+/* --- Impresión: solo sale el contenido de la pestaña que se ve (reporte, resolución o gráfico) --- */
+@media print {
+  .dash-header,
+  .dash-sidebar-der,
+  .dash-res-tabs,
+  .dash-filtro-fila,
+  .dash-panel-formulas,
+  .dash-card-tabla,
+  .dash-footer-estado,
+  .dash-toast-completado,
+  .res-acciones,
+  .res-toasts,
+  .res-botones-limpieza,
+  .analisis-barra,
+  .graf-descarga {
+    display: none !important;
+  }
+
+  body.dashboard-modo {
+    display: block;
+    background: #ffffff;
+  }
+
+  .dash-cuerpo {
+    display: block;
+    padding: 0;
+  }
+
+  .dash-card-resolucion {
+    border: none;
+    box-shadow: none;
+    padding: 0;
+  }
+
+  .dash-pasos-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* que una tarjeta o un grafico no quede partido entre dos hojas */
+  .dash-paso-card,
+  .graf-tarjeta,
+  .res-kpi {
+    break-inside: avoid;
+  }
+
+  /* en pantalla las tarjetas largas se desplazan por dentro; en papel se muestran completas */
+  .dash-paso-cuerpo {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  .dash-paso-card--ancha {
+    break-inside: auto;
+  }
+}
+
+/* --- En celular las pestañas de resultados se desplazan en vez de salirse de la pantalla --- */
+@media (max-width: 600px) {
+  .dash-res-tabs {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+  }
+  .dash-res-tab {
+    flex: 0 0 auto;
+  }
+}
+
+/* --- Barra "Cambiar y recalcular" de los analisis vivos (js/base/analisis_vivo.js) --- */
+.analisis-barra {
+  margin-bottom: 18px;           /* va arriba del resultado y baja con la pagina, asi no tapa los titulos */
+  padding: 10px 12px;
+  border: 1px solid var(--color-acento);
+  border-radius: var(--radio, 8px);
+  background: var(--color-primario-suave);
+  box-shadow: var(--sombra-card);
+}
+
+.analisis-barra-fila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.analisis-barra-datos {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--color-borde-fuerte);
+  font-size: 12.5px;
+  color: var(--color-texto-suave);
+}
+
+.analisis-barra-titulo {
+  color: var(--color-texto-marca);
+  font-size: 13px;
+}
+
+.analisis-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--color-texto-suave);
+}
+
+.analisis-control select,
+.analisis-control input[type="number"] {
+  padding: 4px 6px;
+  border: 1px solid var(--color-borde);
+  border-radius: 6px;
+  background: var(--color-superficie);
+  color: var(--color-texto);
+  font-size: 12.5px;
+}
+
+.analisis-control input[type="number"] {
+  width: 90px;
+}
+
+.analisis-casillas {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.analisis-casilla {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+  color: var(--color-texto);
+  cursor: pointer;
+}
+
+.analisis-observaciones {
+  margin-top: 8px;
+  padding: 8px 10px;
+  max-height: 180px;
+  overflow-y: auto;
+  border-radius: 6px;
+  background: var(--color-superficie);
+  border: 1px solid var(--color-borde);
+}
+
+.analisis-obs-lista {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 4px 12px;
+}
+
+.analisis-ayuda {
+  margin: 0 0 6px;
+  font-size: 12px;
+  color: var(--color-texto-muted);
 }
