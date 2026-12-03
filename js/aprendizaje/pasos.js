@@ -523,6 +523,8 @@ function actualizarResolucionPasoAPaso() {
   }
 
   contenedor.innerHTML = html;
+  // se vuelve a aplicar el filtro de las pildoras (las tarjetas se dibujaron de nuevo)
+  if (filtroPasoActual !== "todos") filtrarPasoAPaso(filtroPasoActual);
 
   // el panel de formulas tambien se actualiza (por si cambiaron las columnas)
   dibujarPanelFormulas();
@@ -804,9 +806,15 @@ function cargarConfigFormulas() {
 }
 
 // Filtra las tarjetas paso a paso por tema (píldoras)
+// Al abrir se ven solo las tarjetas del cluster (para no mostrar todo de golpe);
+// las demas se eligen con las pildoras. El filtro elegido se mantiene al recalcular.
+var filtroPasoActual = "cluster";
+
 function filtrarPasoAPaso(tipo, boton) {
+  filtroPasoActual = tipo;
   var pills = document.querySelectorAll(".dash-filtro-pills .dash-pill");
   pills.forEach(function (p) { p.classList.remove("dash-pill--activo"); });
+  if (!boton) boton = document.querySelector('.dash-filtro-pills [data-filtro="' + tipo + '"]');
   if (boton) boton.classList.add("dash-pill--activo");
 
   var cards = document.querySelectorAll(".dash-paso-card");
@@ -860,7 +868,7 @@ function cambiarTabResolucion(tabNombre, boton) {
   } else {
     if (gridPasos) gridPasos.style.display = "none";
     if (barraFiltros) barraFiltros.style.display = "none";
-    if (areaGrafico) areaGrafico.style.display = "flex";
+    if (areaGrafico) areaGrafico.style.display = "block";
     if (areaReporte) areaReporte.style.display = "none";
     generarGraficoEnTab(tabNombre);
   }
@@ -974,6 +982,9 @@ function ejecutarAccionMenu(accion) {
   } else if (accion === "toggle-estandarizar") {
     var chk = document.getElementById("check-estandarizar");
     if (chk) chk.checked = !chk.checked;
+    // la marca ✓ del menu dice si esta activada
+    var marca = document.getElementById("marca-estandarizar");
+    if (marca) marca.textContent = chk && chk.checked ? "✓" : "";
     ejecutarClusteringDashboard();
     if (typeof window.mostrarToast === "function") {
       window.mostrarToast("Estandarización: " + (chk && chk.checked ? "Activada" : "Desactivada"), "info");

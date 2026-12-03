@@ -63,23 +63,25 @@
           <button type="button" class="dash-dropdown-link" onclick="ejecutarAccionMenu('importar-csv')">
             <span>Importar archivo (CSV o Excel)...</span>
           </button>
-          <button type="button" class="dash-dropdown-link" onclick="ejecutarAccionMenu('exportar-csv')">
-            <span>Exportar hoja a CSV</span>
-          </button>
-          <button type="button" class="dash-dropdown-link" onclick="ejecutarAccionMenu('exportar-excel')">
-            <span>Exportar a Excel (.xlsx)</span>
-          </button>
-          <button type="button" class="dash-dropdown-link" onclick="ejecutarAccionMenu('exportar-resumen')">
-            <span>Exportar resumen descriptivo (CSV)</span>
-          </button>
+          <div class="dash-dropdown-separador"></div>
+          <div class="dash-dropdown-grupo">Exportar</div>
           <button type="button" class="dash-dropdown-link" onclick="exportarReporteWord()">
-            <span>Exportar reporte a Word (con gráficos)</span>
+            <span>Reporte a Word (con gráficos)</span>
           </button>
           <button type="button" class="dash-dropdown-link" onclick="ejecutarAccionMenu('exportar-word')">
-            <span>Exportar resolución paso a paso a Word</span>
+            <span>Resolución paso a paso a Word</span>
           </button>
           <button type="button" class="dash-dropdown-link" onclick="ejecutarAccionMenu('imprimir-pdf')">
-            <span>Imprimir / Guardar como PDF</span>
+            <span>Imprimir o guardar en PDF (la pestaña que se ve)</span>
+          </button>
+          <button type="button" class="dash-dropdown-link" onclick="ejecutarAccionMenu('exportar-excel')">
+            <span>Tabla de datos a Excel (.xlsx)</span>
+          </button>
+          <button type="button" class="dash-dropdown-link" onclick="ejecutarAccionMenu('exportar-csv')">
+            <span>Tabla de datos a CSV</span>
+          </button>
+          <button type="button" class="dash-dropdown-link" onclick="ejecutarAccionMenu('exportar-resumen')">
+            <span>Resumen descriptivo a CSV</span>
           </button>
           <div class="dash-dropdown-separador"></div>
           <button type="button" class="dash-dropdown-link" onclick="ejecutarAccionMenu('limpiar-datos')">
@@ -108,10 +110,6 @@
           <button type="button" class="dash-dropdown-link" onclick="ejecutarAccionMenu('color-encabezado')">
             <span>Color del encabezado de la tabla</span>
           </button>
-          <div class="dash-dropdown-separador"></div>
-          <button type="button" class="dash-dropdown-link" onclick="ejecutarAccionMenu('filtrar-datos')">
-            <span>Filtrar (quitar filas vacías)</span>
-          </button>
         </div>
       </div>
 
@@ -132,32 +130,43 @@
             <span>Recodificar en rangos…</span>
           </button>
           <div class="dash-dropdown-separador"></div>
-          <div class="dash-dropdown-separador"></div>
-          <button type="button" class="dash-dropdown-link" onclick="ejecutarAccionMenu('diagnostico-limpieza')">
-            <span>Diagnóstico de limpieza (perdidos y duplicados)</span>
-          </button>
-          <button type="button" class="dash-dropdown-link" onclick="ejecutarAccionMenu('imputar-media')">
-            <span>Imputar valores perdidos con la media</span>
-          </button>
-          <button type="button" class="dash-dropdown-link" onclick="ejecutarAccionMenu('imputar-mediana')">
-            <span>Imputar valores perdidos con la mediana</span>
-          </button>
-          <button type="button" class="dash-dropdown-link" onclick="ejecutarAccionMenu('imputar-moda')">
-            <span>Imputar valores perdidos con la moda</span>
-          </button>
-          <button type="button" class="dash-dropdown-link" onclick="ejecutarAccionMenu('quitar-duplicados')">
-            <span>Quitar filas duplicadas</span>
-          </button>
-          <button type="button" class="dash-dropdown-link" onclick="ejecutarAccionMenu('filtrar-datos')">
-            <span>Eliminar filas incompletas</span>
-          </button>
-          <div class="dash-dropdown-separador"></div>
-          <button type="button" class="dash-dropdown-link" onclick="ejecutarAccionMenu('detectar-outliers')">
-            <span>Detección de outliers (IQR y Z-Score)</span>
-          </button>
-          <button type="button" class="dash-dropdown-link" onclick="ejecutarAccionMenu('toggle-estandarizar')">
-            <span>Alternar estandarización (media 0, dev 1)</span>
-          </button>
+          <!-- Preprocesamiento: los pasos en el orden en que se hacen antes de agrupar -->
+          <div class="dash-sub" id="sub-preprocesamiento" onmouseenter="entrarSubmenu(this)" onmouseleave="salirSubmenu(this)">
+            <button type="button" class="dash-dropdown-link dash-sub-padre" onclick="event.stopPropagation(); entrarSubmenu(document.getElementById('sub-preprocesamiento'))">
+              <span>Preprocesamiento de datos</span><span class="dash-sub-flecha">▸</span>
+            </button>
+            <div class="dash-submenu">
+              <div class="dash-dropdown-grupo">1. Limpieza</div>
+              <button type="button" class="dash-dropdown-link" onclick="ejecutarAccionMenu('diagnostico-limpieza')">
+                <span>Diagnóstico (vacíos y duplicados)</span>
+              </button>
+              <button type="button" class="dash-dropdown-link" onclick="ejecutarAccionMenu('imputar-media')">
+                <span>Rellenar vacíos con la media</span>
+              </button>
+              <button type="button" class="dash-dropdown-link" onclick="ejecutarAccionMenu('imputar-mediana')">
+                <span>Rellenar vacíos con la mediana</span>
+              </button>
+              <button type="button" class="dash-dropdown-link" onclick="ejecutarAccionMenu('imputar-moda')">
+                <span>Rellenar vacíos con la moda</span>
+              </button>
+              <button type="button" class="dash-dropdown-link" onclick="ejecutarAccionMenu('quitar-duplicados')">
+                <span>Quitar filas duplicadas</span>
+              </button>
+              <button type="button" class="dash-dropdown-link" onclick="ejecutarAccionMenu('filtrar-datos')">
+                <span>Quitar filas incompletas</span>
+              </button>
+              <div class="dash-dropdown-separador"></div>
+              <div class="dash-dropdown-grupo">2. Atípicos</div>
+              <button type="button" class="dash-dropdown-link" onclick="ejecutarAccionMenu('detectar-outliers')">
+                <span>Detectar atípicos (IQR y Z-Score)</span>
+              </button>
+              <div class="dash-dropdown-separador"></div>
+              <div class="dash-dropdown-grupo">3. Estandarización</div>
+              <button type="button" class="dash-dropdown-link dash-sub-opcion" onclick="ejecutarAccionMenu('toggle-estandarizar')">
+                <span class="dash-sub-marca" id="marca-estandarizar"></span><span>Estandarizar para el clúster (Z)</span>
+              </button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -177,51 +186,6 @@
         </div>
       </div>
 
-      <!-- MÉTODOS (antes era la barra de la izquierda) -->
-      <div class="dash-menu-item">
-        <button type="button" class="dash-menu-link" onclick="toggleDropdownMenu('menu-metodos', event)">Métodos ▾</button>
-        <div id="menu-metodos" class="dash-dropdown dash-dropdown--metodos">
-          <div class="dash-dropdown-grupo">Preprocesamiento</div>
-          <button type="button" class="dash-dropdown-link" onclick="ejecutarMetodo('exploracion')"><span>Exploración inicial</span></button>
-          <button type="button" class="dash-dropdown-link" onclick="ejecutarMetodo('limpieza')"><span>Limpieza de datos <small>media · mediana · moda · duplicados</small></span></button>
-          <button type="button" class="dash-dropdown-link" onclick="ejecutarMetodo('outliers')"><span>Detección de outliers <small>IQR · Z-Score</small></span></button>
-          <button type="button" class="dash-dropdown-link" onclick="ejecutarMetodo('transformaciones')"><span>Transformaciones</span></button>
-          <button type="button" class="dash-dropdown-link" onclick="ejecutarMetodo('escalamiento')"><span>Escalamiento</span></button>
-          <div class="dash-dropdown-separador"></div>
-          <div class="dash-dropdown-grupo">Clustering</div>
-          <button type="button" class="dash-dropdown-link" onclick="ejecutarMetodo('kmeans')"><span>K-Means</span></button>
-          <button type="button" class="dash-dropdown-link" onclick="ejecutarMetodo('kmedoids')"><span>K-Medoids (mejor de cada grupo)</span></button>
-          <button type="button" class="dash-dropdown-link" onclick="ejecutarMetodo('jerarquico')"><span>Clustering jerárquico <small>aglomerativo · divisivo · dendrograma</small></span></button>
-          <div class="dash-dropdown-separador"></div>
-          <div class="dash-dropdown-grupo">Algoritmos avanzados de partición</div>
-          <button type="button" class="dash-dropdown-link" onclick="ejecutarMetodo('pam')"><span>PAM <small>fase BUILD y fase SWAP</small></span></button>
-          <button type="button" class="dash-dropdown-link" onclick="ejecutarMetodo('clara')"><span>CLARA <small>PAM sobre muestras</small></span></button>
-          <div class="dash-dropdown-separador"></div>
-          <div class="dash-dropdown-grupo">Evaluación de la calidad</div>
-          <button type="button" class="dash-dropdown-link" onclick="ejecutarMetodo('evaluacion')"><span>Silhouette, Davies-Bouldin y Calinski-Harabasz</span></button>
-          <button type="button" class="dash-dropdown-link" onclick="ejecutarMetodo('elegir-k')"><span>Elegir K (comparar modelos)</span></button>
-          <div class="dash-dropdown-separador"></div>
-          <div class="dash-dropdown-grupo">Análisis univariado</div>
-          <button type="button" class="dash-dropdown-link" onclick="ejecutarMetodo('tendencia')"><span>Tendencia central</span></button>
-          <button type="button" class="dash-dropdown-link" onclick="ejecutarMetodo('dispersion')"><span>Dispersión</span></button>
-          <button type="button" class="dash-dropdown-link" onclick="ejecutarMetodo('boxplot')"><span>Histograma / Boxplot</span></button>
-          <div class="dash-dropdown-separador"></div>
-          <div class="dash-dropdown-grupo">Análisis multivariado</div>
-          <button type="button" class="dash-dropdown-link" onclick="ejecutarMetodo('covarianza')"><span>Covarianza</span></button>
-          <button type="button" class="dash-dropdown-link" onclick="ejecutarMetodo('correlacion')"><span>Correlación (Pearson)</span></button>
-          <button type="button" class="dash-dropdown-link" onclick="ejecutarMetodo('matriz')"><span>Matriz de correlaciones</span></button>
-          <button type="button" class="dash-dropdown-link" onclick="ejecutarMetodo('pca')"><span>PCA</span></button>
-          <div class="dash-dropdown-separador"></div>
-          <div class="dash-dropdown-grupo">Interpretación automática</div>
-          <button type="button" class="dash-dropdown-link" onclick="ejecutarMetodo('conclusiones')"><span>Generador de conclusiones</span></button>
-        </div>
-      </div>
-
-      <!-- 6. INTERPRETACIÓN -->
-      <div class="dash-menu-item">
-        <button type="button" id="dash-menu-interpretacion" class="dash-menu-link dash-menu-link--activo" onclick="ejecutarAccionMenu('interpretacion')">Interpretación</button>
-      </div>
-
       <!-- 7. AYUDA -->
       <div class="dash-menu-item">
         <button type="button" class="dash-menu-link" onclick="toggleDropdownMenu('menu-ayuda', event)">Ayuda ▾</button>
@@ -236,14 +200,8 @@
       </div>
     </div>
 
-    <!-- Iconos de usuario, alertas y tema -->
+    <!-- Boton del tema claro / oscuro -->
     <div class="dash-header-der">
-      <button type="button" class="dash-icono-btn" title="Perfil de usuario" aria-label="Perfil">
-        <svg class="dash-icono-svg" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-      </button>
-      <button type="button" class="dash-icono-btn" title="Notificaciones" aria-label="Notificaciones">
-        <svg class="dash-icono-svg" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-      </button>
       <button type="button" class="dash-icono-btn" id="dash-btn-tema" title="Cambiar tema" aria-label="Tema">
         <svg class="dash-icono-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
       </button>
@@ -272,17 +230,15 @@
         <div class="dash-filtro-fila" id="dash-barra-filtros">
           <div class="dash-filtro-pills">
             <span class="dash-filtro-etiqueta">Mostrar:</span>
-            <button type="button" class="dash-pill dash-pill--activo" data-filtro="todos" onclick="filtrarPasoAPaso('todos', this)">Todos los pasos</button>
+            <button type="button" class="dash-pill dash-pill--activo" data-filtro="cluster" onclick="filtrarPasoAPaso('cluster', this)">Clúster</button>
             <button type="button" class="dash-pill" data-filtro="media" onclick="filtrarPasoAPaso('media', this)">Media</button>
             <button type="button" class="dash-pill" data-filtro="varianza" onclick="filtrarPasoAPaso('varianza', this)">Varianza</button>
             <button type="button" class="dash-pill" data-filtro="covarianza" onclick="filtrarPasoAPaso('covarianza', this)">Covarianza</button>
             <button type="button" class="dash-pill" data-filtro="correlacion" onclick="filtrarPasoAPaso('correlacion', this)">Correlación</button>
-            <button type="button" class="dash-pill" data-filtro="cluster" onclick="filtrarPasoAPaso('cluster', this)">Clúster</button>
+            <button type="button" class="dash-pill" data-filtro="todos" onclick="filtrarPasoAPaso('todos', this)">Todos los pasos</button>
           </div>
           <div class="dash-export-btns">
             <button type="button" class="dash-btn-outline" id="dash-btn-formulas" onclick="mostrarPanelFormulas()" title="Elegir qué fórmulas se muestran">Fórmulas</button>
-            <button type="button" class="dash-btn-outline" id="dash-export-word">Exportar Word</button>
-            <button type="button" class="dash-btn-export-pdf" id="dash-export-pdf">Exportar PDF</button>
           </div>
         </div>
 
@@ -454,21 +410,7 @@
         <button type="button" id="dash-btn-reiniciar" class="dash-btn-reiniciar">REINICIAR</button>
       </section>
 
-      <!-- TARJETA 2: INTERPRETACIÓN AUTOMÁTICA -->
-      <section class="dash-card-interp" aria-labelledby="dash-titulo-interp">
-        <h3 class="dash-card-titulo" id="dash-titulo-interp">Interpretación automática</h3>
-        <p class="dash-interp-texto" id="dash-interp-cuerpo">
-          Se identificaron 2 clústeres. El Clúster 1 (A, B, C) agrupa estudiantes con menor número de horas de estudio y notas relativamente menores. El Clúster 2 (D, E, F) agrupa estudiantes con mayor número de horas y notas mayores. Correlación positiva muy fuerte (r=0.998).
-        </p>
-      </section>
 
-      <!-- TARJETA 3: ACCIONES RÁPIDAS -->
-      <section class="dash-card-acciones" aria-labelledby="dash-titulo-acciones">
-        <h3 class="dash-card-titulo" id="dash-titulo-acciones">Acciones rápidas</h3>
-        <button type="button" id="dash-export-word-2" class="dash-btn-accion-rapida dash-btn-accion-rapida--secundario">Exportar Word</button>
-        <button type="button" id="dash-export-pdf-2" class="dash-btn-accion-rapida dash-btn-accion-rapida--secundario">Exportar PDF</button>
-        <button type="button" id="dash-generar-informe" class="dash-btn-accion-rapida dash-btn-accion-rapida--primario">Generar informe</button>
-      </section>
 
     </aside>
 
@@ -740,5 +682,6 @@
   <script src="js/base/inicio.js"></script>
   <script src="js/base/submenus.js"></script>
   <script src="js/base/menu_extra.js"></script>
+  <script src="js/base/analisis_vivo.js"></script>
 </body>
 </html>

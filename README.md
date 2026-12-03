@@ -66,7 +66,7 @@ En el panel **Fórmulas** se elige qué fórmulas se muestran, en qué orden y c
 Gráficos SVG propios, sin librerías: histograma, barras, diagrama de caja (boxplot), dispersión con recta de regresión (también **varias X a la vez**), **matriz de dispersión**, clústeres con elipses por grupo, dendrograma, codo, silueta, biplot, cajas por grupo, Q-Q y DBSCAN. Se exportan a SVG y PNG y se pueden graficar todas las variables a la vez.
 
 ### 6. Menús y resultados (`js/base/`, `js/resultados/`)
-- Menú superior con **Archivo, Editar, Datos, Analizar, Gráficos y Métodos**. El menú Analizar está ordenado por temas: Descriptiva, Relación entre variables, Inferencia y Multivariado y clústeres.
+- Menú superior con **Archivo, Editar, Datos, Analizar, Gráficos y Ayuda**; todo lo que se exporta está en Archivo. El menú Analizar está ordenado por temas: Descriptiva, Relación entre variables, Inferencia y Multivariado y clústeres.
 - **Submenús** en Analizar y Gráficos para elegir variables, tipo de cálculo, nivel de confianza o intervalos; al elegir se calcula al instante.
 - Los datos que se piden (número de intervalos, μ₀, semilla…) se escriben en formularios dentro de la aplicación.
 - Reporte analítico con tarjetas de indicadores, tablas, avisos e impresión.

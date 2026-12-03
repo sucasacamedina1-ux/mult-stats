@@ -23,6 +23,7 @@ var opcionesMenu = {
   graficos: {
     histVariable: null, histModo: "sturges", histNumero: 5, histLimites: "",
     barrasVariable: null, cajaVariable: null, dispX: null, dispY: null, recta: true,
+    histCurva: false, barrasOrden: "valor", cajaPuntos: true,
     dispXs: [] // varias X marcadas a la vez (si hay una sola, es el grafico de siempre)
   }
 };
@@ -787,8 +788,39 @@ function clickSubmenu(evento, numero) {
 var submenuAbierto = null;
 function reabrirSubmenu() {
   if (!submenuAbierto) return;
-  var padre = document.getElementById(submenuAbierto);
-  if (padre) padre.classList.add("dash-sub--abierto");
+  var el = document.getElementById(submenuAbierto);
+  while (el) {
+    if (el.classList && el.classList.contains("dash-sub")) el.classList.add("dash-sub--abierto");
+    el = el.parentElement;
+  }
+}
+
+// Submenu de un tema (Descriptiva, Inferencia...): al hacer clic en el se abre, no calcula nada
+function grupoSubmenu(id, texto, contenido) {
+  return "<div class='dash-sub' id='" + id + "' onmouseenter='entrarSubmenu(this)' onmouseleave='salirSubmenu(this)'>" +
+    "<button type='button' class='dash-dropdown-link dash-sub-padre' onclick=\"event.stopPropagation(); entrarSubmenu(document.getElementById('" + id + "'))\">" +
+    "<span>" + texto + "</span><span class='dash-sub-flecha'>▸</span></button>" +
+    "<div class='dash-submenu'>" + contenido + "</div></div>";
+}
+
+// Corta el menu por sus titulos de tema y mete cada tema en su propio submenu
+function agruparPorTemas(html, temas, sueltos) {
+  var partes = [];
+  for (var i = 0; i < temas.length; i++) {
+    var marca = titulo(temas[i]);
+    var inicio = html.indexOf(marca);
+    var fin = i + 1 < temas.length ? html.indexOf(titulo(temas[i + 1])) : html.length;
+    var trozo = html.slice(inicio + marca.length, fin);
+    // el separador que quedaba al final de cada tema ya no hace falta
+    while (trozo.slice(-separador.length) === separador) trozo = trozo.slice(0, -separador.length);
+    partes.push(trozo);
+  }
+  var nuevo = "";
+  for (var j = 0; j < temas.length; j++) {
+    if (sueltos.indexOf(temas[j]) !== -1) nuevo += separador + partes[j];
+    else nuevo += grupoSubmenu("tema-" + j, temas[j], partes[j]);
+  }
+  return nuevo;
 }
 
 // Una opcion del submenu
@@ -846,7 +878,8 @@ function conSubmenu(id, texto, alClic, contenido) {
 function entrarSubmenu(el) {
   submenuAbierto = el.id;
   var subs = document.querySelectorAll(".dash-sub--abierto");
-  for (var i = 0; i < subs.length; i++) if (subs[i] !== el) subs[i].classList.remove("dash-sub--abierto");
+  // se cierran los otros submenus, menos los que contienen a este (sus "padres")
+  for (var i = 0; i < subs.length; i++) if (subs[i] !== el && !subs[i].contains(el)) subs[i].classList.remove("dash-sub--abierto");
   el.classList.add("dash-sub--abierto");
   // si no entra a la derecha de la pantalla, se abre hacia la izquierda
   var sub = el.querySelector(".dash-submenu");
@@ -1045,6 +1078,8 @@ function dibujarMenuAnalizar() {
   html += opcion("Elegir fórmulas de la resolución…", function () { ejecutarAccionMenu("elegir-formulas"); }, false);
   html += opcion("Configurar variables y opciones…", function () { ejecutarAccionMenu("config-estadistica"); }, false);
 
+  // cada tema queda en su propio submenu (Analizar ▸ Inferencia ▸ Prueba t ▸ ...); los ajustes quedan al final
+  html = agruparPorTemas(html, ["Descriptiva", "Relación entre variables", "Inferencia", "Multivariado y clústeres", "Ajustes"], ["Ajustes"]);
   menu.innerHTML = html;
 }
 
@@ -1084,6 +1119,7 @@ function dibujarMenuGraficos() {
   html += conSubmenu("sub-g-caja", "Diagrama de caja (boxplot)", function () { ejecutarAccionMenu("grafico-boxplot"); },
     titulo("Variable") +
     listaVariables(nombreValido(g.cajaVariable, 0), function (n) { g.cajaVariable = n; guardarOpcionesMenu(); accionesMenu.caja(); }) + separador +
+    opcion("Mostrar los datos como puntos", function () { g.cajaPuntos = !g.cajaPuntos; guardarOpcionesMenu(); accionesMenu.caja(); }, g.cajaPuntos !== false, true) + separador +
     opcion("Todas las variables", accionesTodas.caja, false));
 
   html += separador;
@@ -1103,6 +1139,7 @@ function dibujarMenuGraficos() {
         g.histLimites = t; g.histModo = "limites"; guardarOpcionesMenu(); accionesMenu.histograma();
       });
     }, g.histModo === "limites") + separador +
+    opcion("Con curva normal", function () { g.histCurva = !g.histCurva; guardarOpcionesMenu(); accionesMenu.histograma(); }, g.histCurva, true) + separador +
     opcion("Todas las variables (Sturges)", accionesTodas.histograma, false));
 
   // barras: cualquier columna (sirve mas para las de texto)
@@ -1113,6 +1150,9 @@ function dibujarMenuGraficos() {
       opcionesBarras += opcion(escaparHTML(nombre), function () { g.barrasVariable = nombre; guardarOpcionesMenu(); accionesMenu.barras(); }, nombre === elegidaBarras);
     })(datos.columnas[c].nombre);
   }
+  opcionesBarras += separador + opcion("Ordenar de mayor a menor", function () {
+    g.barrasOrden = g.barrasOrden === "frecuencia" ? "valor" : "frecuencia"; guardarOpcionesMenu(); accionesMenu.barras();
+  }, g.barrasOrden === "frecuencia", true);
   opcionesBarras += separador + opcion("Todas las variables cualitativas", accionesTodas.barras, false);
   html += conSubmenu("sub-g-barras", "Diagrama de barras", accionesMenu.barras, opcionesBarras);
 

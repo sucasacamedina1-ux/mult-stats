@@ -68,6 +68,8 @@ function aplicarProyecto(proyecto) {
   }
   var chk = document.getElementById("check-estandarizar");
   if (chk) chk.checked = !!proyecto.estandarizar;
+  var marca = document.getElementById("marca-estandarizar");
+  if (marca) marca.textContent = proyecto.estandarizar ? "✓" : "";
   if (proyecto.menu && typeof opcionesMenu !== "undefined") {
     for (var clave in proyecto.menu) {
       if (opcionesMenu[clave] !== undefined) opcionesMenu[clave] = proyecto.menu[clave];
@@ -262,7 +264,7 @@ function abrirEjemplo(indice) {
     cargarDatosEjemplo();
   }
   cerrarInicio();
-  avisarInicio("Ejemplo cargado: " + ej.titulo + ". Prueba Analizar o Métodos en el menú de arriba.", "exito");
+  avisarInicio("Ejemplo cargado: " + ej.titulo + ". Prueba el menú Analizar de arriba.", "exito");
 }
 
 function continuarSesion() {
@@ -362,7 +364,7 @@ function mostrarInicio() {
   // guia de 3 pasos
   html += "<ol class='inicio-pasos'>" +
     "<li><span>1</span><div><strong>Carga tus datos</strong><small>Abre un archivo, pega o escribe en la tabla.</small></div></li>" +
-    "<li><span>2</span><div><strong>Elige un análisis</strong><small>Menú Analizar, Gráficos o Métodos.</small></div></li>" +
+    "<li><span>2</span><div><strong>Elige un análisis</strong><small>Menú Analizar o Gráficos.</small></div></li>" +
     "<li><span>3</span><div><strong>Lee el resultado</strong><small>Reporte, gráficos y resolución paso a paso.</small></div></li>" +
     "</ol>";
 
