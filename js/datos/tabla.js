@@ -354,6 +354,13 @@ function cambiarCelda(fila, columna, valor) {
   if (typeof actualizarResolucionPasoAPaso === "function") {
     actualizarResolucionPasoAPaso();
   }
+  avisarCambioCelda();
+}
+
+// Al editar una celda o un nombre: se guarda la sesion y se rehace el analisis abierto (si hay uno)
+function avisarCambioCelda() {
+  if (typeof guardarSesion === "function") guardarSesion();
+  if (typeof programarRecalculo === "function") programarRecalculo();
 }
 
 // Cambia el nombre de una columna
@@ -364,6 +371,7 @@ function cambiarNombreColumna(columna, nombre) {
   if (typeof actualizarSelectoresVariables === "function") {
     actualizarSelectoresVariables();
   }
+  avisarCambioCelda();
   if (typeof actualizarResolucionPasoAPaso === "function") {
     actualizarResolucionPasoAPaso();
   }

@@ -48,7 +48,7 @@ function exportarReporteWord() {
   Promise.all(promesas).then(function (imagenes) {
     var copia = panel.cloneNode(true);
     // botones y cajas de texto no van al documento
-    copia.querySelectorAll("button, .res-botones-limpieza, .graf-anuncio, .graf-tooltip").forEach(function (el) { el.remove(); });
+    copia.querySelectorAll("button, .res-botones-limpieza, .graf-anuncio, .graf-tooltip, .analisis-barra").forEach(function (el) { el.remove(); });
     copia.querySelectorAll("input, select").forEach(function (el) {
       var span = document.createElement("span");
       span.textContent = el.tagName === "SELECT" ? el.options[el.selectedIndex].text : el.value;

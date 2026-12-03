@@ -91,7 +91,8 @@ function shapiroWilk(valores) {
     var z2 = (Math.log(1 - W) - mu2) / sigma2;
     p = 1 - normalCDF(z2);
   }
-  return { W: W, p: Math.min(1, Math.max(0, p)), n: n };
+  // a = coeficientes, x = datos ordenados, b = Σ aᵢ x₍ᵢ₎, ss = Σ (xᵢ − x̄)² (para mostrar el calculo)
+  return { W: W, p: Math.min(1, Math.max(0, p)), n: n, a: a, x: x, b: b, ss: ss };
 }
 
 // Puntos del grafico Q-Q: cuantil teorico normal contra el dato ordenado
