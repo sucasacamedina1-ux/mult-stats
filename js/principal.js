@@ -590,7 +590,8 @@ function ejecutarGraficoHistograma() {
 
   limpiarResultados();
   mostrarTituloResultado("Histograma: " + datos.columnas[idx].nombre);
-  var svg = dibujarHistograma(valores, datos.columnas[idx].nombre, limites ? limites : numInt);
+  var svg = dibujarHistograma(valores, datos.columnas[idx].nombre, limites ? limites : numInt,
+    { curva: typeof opcionesMenu !== "undefined" && opcionesMenu.graficos.histCurva });
   if (svg) mostrarGrafico(svg);
   mostrarSeccion("resultados");
 }
@@ -600,7 +601,8 @@ function ejecutarGraficoBarras() {
   if (isNaN(idx) || !datos.columnas[idx]) { avisarGraficos("Selecciona una variable."); return; }
   limpiarResultados();
   mostrarTituloResultado("Gráfico de barras: " + datos.columnas[idx].nombre);
-  var svg = dibujarBarras(datos.columnas[idx].valores, datos.columnas[idx].nombre);
+  var svg = dibujarBarras(datos.columnas[idx].valores, datos.columnas[idx].nombre,
+    typeof opcionesMenu !== "undefined" ? opcionesMenu.graficos.barrasOrden : "valor");
   if (svg) mostrarGrafico(svg);
 
   // debajo del grafico va la tabla con los conteos, para poder revisarlos
@@ -633,7 +635,8 @@ function ejecutarGraficoCaja() {
   if (isNaN(idx) || !datos.columnas[idx]) { avisarGraficos("Selecciona una variable numérica."); return; }
   limpiarResultados();
   mostrarTituloResultado("Diagrama de caja: " + datos.columnas[idx].nombre);
-  var svg = dibujarCaja(datos.columnas[idx].valores, datos.columnas[idx].nombre);
+  var svg = dibujarCaja(datos.columnas[idx].valores, datos.columnas[idx].nombre,
+    { puntos: typeof opcionesMenu === "undefined" || opcionesMenu.graficos.cajaPuntos !== false });
   if (svg) mostrarGrafico(svg);
   mostrarSeccion("resultados");
 }

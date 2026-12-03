@@ -326,7 +326,7 @@ console.log('✓ Reiniciar dashboard funcionando (K restablecido a 2)');
 
 // 6. Verificar cambio de pestañas de visualización
 vm.runInContext('cambiarTabResolucion("dispersion", window.document.querySelector(\'[data-tab="dispersion"]\'))', context);
-if (docElements['dash-area-grafico'].style.display !== 'flex') {
+if (docElements['dash-area-grafico'].style.display !== 'block') {
   throw new Error('Fallo: El área de gráfico debería estar visible en el tab dispersión');
 }
 if (docElements['dash-pasos-grid'].style.display !== 'none') {

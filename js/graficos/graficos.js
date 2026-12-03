@@ -948,7 +948,9 @@ function descargarGrafico(svg, tipo, formato) {
 // GRÁFICOS
 
 // HISTOGRAMA
-function dibujarHistograma(valores, nombreVariable, numIntervalos) {
+// opciones: { curva: true } dibuja encima la curva normal con la media y la desviacion de los datos
+function dibujarHistograma(valores, nombreVariable, numIntervalos, opciones) {
+  opciones = opciones || {};
   var tabla = tablaFrecuenciasIntervalos(valores, numIntervalos);
   if (!tabla || tabla.intervalos.length === 0) return null;
   var intervalos = tabla.intervalos;
@@ -957,6 +959,12 @@ function dibujarHistograma(valores, nombreVariable, numIntervalos) {
   for (var i = 0; i < intervalos.length; i++) {
     if (intervalos[i].absoluta > maxFrec) maxFrec = intervalos[i].absoluta;
   }
+  // curva normal escalada a frecuencias: f(x) = n · amplitud · densidad normal
+  var numeros = valoresNumericosValidos(valores);
+  var mediaCurva = media(numeros), sCurva = desviacionMuestral(numeros);
+  var conCurva = opciones.curva && sCurva > 0 && intervalos.length > 1;
+  var ampCurva = (intervalos[intervalos.length - 1].limiteSuperior - intervalos[0].limiteInferior) / intervalos.length;
+  if (conCurva) maxFrec = Math.max(maxFrec, numeros.length * ampCurva / (sCurva * Math.sqrt(2 * Math.PI)));
 
   var titulo = "Histograma: " + nombreVariable;
   var ejeY = ticksBonitos(0, Math.max(maxFrec * 1.08, 1), 5, true); // holgura para la etiqueta de la barra
@@ -992,8 +1000,23 @@ function dibujarHistograma(valores, nombreVariable, numIntervalos) {
     }
 
     if (it.absoluta > 0 && anchoBarra >= 14) {
-      svgTexto(g, x + anchoBarra / 2, y - 6, String(it.absoluta), 10.5, "middle", "graf-valor");
+      // si hay espacio, tambien el porcentaje
+      var textoBarra = anchoBarra >= 56 ? it.absoluta + " (" + formatearNumero(100 * it.absoluta / tabla.total, 1) + " %)" : String(it.absoluta);
+      svgTexto(g, x + anchoBarra / 2, y - 6, textoBarra, 10.5, "middle", "graf-valor");
     }
+  }
+
+  var series = [];
+  if (conCurva) {
+    var curva = svgElemento("g", { "data-serie": 1 }, svg);
+    var d = "";
+    for (var c = 0; c <= 80; c++) {
+      var xc = desde + (hasta - desde) * c / 80;
+      var fc = numeros.length * ampCurva * Math.exp(-0.5 * Math.pow((xc - mediaCurva) / sCurva, 2)) / (sCurva * Math.sqrt(2 * Math.PI));
+      d += (c === 0 ? "M" : "L") + redondear2(escX(xc)) + "," + redondear2(escY(fc));
+    }
+    svgElemento("path", { d: d, fill: "none", "class": "graf-recta" }, curva);
+    series = [{ nombre: "Frecuencia", color: color }, { nombre: "Curva normal", color: colorSerie(3), forma: "linea" }];
   }
 
   // Etiquetas en los límites de clase
@@ -1018,15 +1041,18 @@ function dibujarHistograma(valores, nombreVariable, numIntervalos) {
     resumen: "Histograma de " + nombreVariable + " con " + intervalos.length + " intervalos entre " +
       formatearDato(intervalos[0].limiteInferior) + " y " + formatearDato(intervalos[intervalos.length - 1].limiteSuperior) +
       "; el intervalo más frecuente va de " + formatearDato(modal.limiteInferior) + " a " +
-      formatearDato(modal.limiteSuperior) + " con " + modal.absoluta + " observaciones."
+      formatearDato(modal.limiteSuperior) + " con " + modal.absoluta + " observaciones.",
+    series: series
   });
 }
 
 // GRÁFICO DE BARRAS
-function dibujarBarras(valores, nombreVariable) {
+// orden: "frecuencia" = de mayor a menor (si no, por el valor de la categoria)
+function dibujarBarras(valores, nombreVariable, orden) {
   var tabla = tablaFrecuencias(valores);
   if (!tabla || tabla.filas.length === 0) return null;
-  var filas = tabla.filas;
+  var filas = tabla.filas.slice();
+  if (orden === "frecuencia") filas.sort(function (a, b) { return b.absoluta - a.absoluta; });
 
   var maxFrec = 0;
   var maxCar = 1;
@@ -1070,7 +1096,8 @@ function dibujarBarras(valores, nombreVariable) {
     }
 
     if (f.absoluta > 0 && anchoBarra >= 14) {
-      svgTexto(g, x + anchoBarra / 2, y - 6, String(f.absoluta), 10.5, "middle", "graf-valor");
+      var textoBarra = anchoBarra >= 56 ? f.absoluta + " (" + formatearNumero(100 * f.absoluta / tabla.total, 1) + " %)" : String(f.absoluta);
+      svgTexto(g, x + anchoBarra / 2, y - 6, textoBarra, 10.5, "middle", "graf-valor");
     }
     if (j % salto !== 0) continue;
     var cx = x + anchoBarra / 2;
@@ -1087,7 +1114,9 @@ function dibujarBarras(valores, nombreVariable) {
 }
 
 // DIAGRAMA DE CAJA Y BIGOTES
-function dibujarCaja(valores, nombreVariable) {
+// opciones: { puntos: false } para no dibujar los datos al costado de la caja
+function dibujarCaja(valores, nombreVariable, opciones) {
+  opciones = opciones || {};
   var validos = valoresNumericosValidos(valores);
   if (validos.length < 2) return null;
 
@@ -1118,7 +1147,8 @@ function dibujarCaja(valores, nombreVariable) {
 
   // Rango vertical
   var rango = extremos([min, max, q1, q3].concat(atipicos));
-  var titulo = "Diagrama de caja: " + nombreVariable;
+  var titulo = "Diagrama de caja: " + nombreVariable + " (n = " + validos.length + ")";
+  var mediaCaja = media(validos);
   var ejeY = ticksConHolgura(rango.min, rango.max, 5, 0.05);
   // Sin eje X: el margen inferior solo necesita separar la caja del borde
   var area = areaGrafico(GRAF_ANCHO, GRAF_ALTO, margenGrafico(ejeY.valores, ejeY.paso, { abajo: -36 }));
@@ -1165,12 +1195,31 @@ function dibujarCaja(valores, nombreVariable) {
       "Valor atípico · " + nombreVariable + ": " + formatearDato(atipicos[k]));
   }
 
-  // Etiquetas de los cuantiles (a la derecha de la caja), separadas si quedan muy juntas
+  // La media como un rombo dentro de la caja
+  var ym = escY(mediaCaja);
+  marcarInteractivo(svgElemento("path", { d: "M" + cx + "," + (ym - 6) + "L" + (cx + 6) + "," + ym + "L" + cx + "," + (ym + 6) + "L" + (cx - 6) + "," + ym + "Z",
+    "class": "graf-mediana", style: "fill: var(--color-superficie, #ffffff)" }, g), nombreVariable + " · Media: " + formatearDato(mediaCaja));
+
+  // Los datos como puntos a la izquierda de la caja (un poco desordenados en horizontal para que no se tapen)
+  if (opciones.puntos !== false) {
+    var puntos = svgElemento("g", { "class": "graf-puntos" }, svg);
+    var xBase = cx - anchoCaja / 2 - 56;
+    for (var pt = 0; pt < validos.length; pt++) {
+      var desplazamiento = ((pt * 37) % 29) / 28 * 36;
+      var circulo = svgCirculo(puntos, redondear2(xBase + desplazamiento), redondear2(escY(validos[pt])), 3.5, "graf-punto", color);
+      circulo.setAttribute("fill-opacity", "0.55");
+      marcarInteractivo(circulo, nombreVariable + ": " + formatearDato(validos[pt]));
+    }
+  }
+
+  // Etiquetas de los cuantiles y la media (a la derecha de la caja), separadas si quedan muy juntas
   var xEtiqueta = cx + anchoCaja / 2 + 14;
-  var etiquetas = [["máx", max], ["Q3", q3], ["Mediana", q2], ["Q1", q1], ["mín", min]];
+  var etiquetas = [["máx", max], ["Q3", q3], ["Mediana", q2], ["Media ◇", mediaCaja], ["Q1", q1], ["mín", min]];
+  etiquetas.sort(function (a, b) { return b[1] - a[1]; }); // de arriba hacia abajo
   var posiciones = separarEtiquetas(etiquetas.map(function (et) { return escY(et[1]); }), 15, area.arriba, area.abajo);
   for (var e = 0; e < etiquetas.length; e++) {
-    var te = svgTexto(g, xEtiqueta, posiciones[e], etiquetas[e][0] + " = " + formatearNumero(etiquetas[e][1], 2), 11, "start", e === 2 ? "graf-valor-fuerte" : "graf-valor");
+    var fuerte = etiquetas[e][0] === "Mediana" || etiquetas[e][0] === "Media ◇";
+    var te = svgTexto(g, xEtiqueta, posiciones[e], etiquetas[e][0] + " = " + formatearNumero(etiquetas[e][1], 2), 11, "start", fuerte ? "graf-valor-fuerte" : "graf-valor");
     te.setAttribute("dy", "0.32em");
   }
 
